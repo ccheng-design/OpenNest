@@ -45,6 +45,15 @@ namespace opennest_2
             ExpireSolution(true);
         }
 
+        internal void ChangePackingChoice(NestOption opt, int index)
+        {
+            if (!NestOptionCatalog.ShowChoice(_options, opt.Key, index)) return;
+            RecordUndoEvent("OpenNest option " + opt.Label);
+            opt.SelectedIndex = index;
+            NestOptionCatalog.SyncPacking(_options);
+            ExpireSolution(true);
+        }
+
         public virtual void OnOptionChanged(NestOption opt)
         {
             RecordUndoEvent("OpenNest option: " + opt.Label);
@@ -82,8 +91,20 @@ namespace opennest_2
         protected void ApplyWiredOptions(IGH_DataAccess DA, int index = 2)
         {
             var tokens = new List<string>();
-            if (!DA.GetDataList(index, tokens) || tokens.Count == 0) return;
-            foreach (var bad in NestOptionCatalog.ApplyTokens(_options, tokens))
+            if (!DA.GetDataList(index, tokens) || tokens.Count == 0)
+            {
+                NestOptionCatalog.SyncPacking(_options);
+                return;
+            }
+            var unknown = NestOptionCatalog.ApplyTokens(_options, tokens);
+            var wired = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var token in tokens)
+            {
+                if (string.IsNullOrWhiteSpace(token) || unknown.Contains(token.Trim())) continue;
+                wired.Add(token.Trim().Split((char[])null, StringSplitOptions.RemoveEmptyEntries)[0]);
+            }
+            NestOptionCatalog.SyncPacking(_options, wired);
+            foreach (var bad in unknown)
                 AddRuntimeMessage(GH_RuntimeMessageLevel.Warning, "Unknown option line ignored: \"" + bad + "\"");
         }
 
@@ -118,6 +139,7 @@ namespace opennest_2
                 catch { /* tolerate missing/legacy keys */ }
             }
 
+            NestOptionCatalog.SyncPacking(_options);
             // The "Options" input was INSERTED at index 2 (before Iterations), so a file saved with the older
             // 4-input layout (Sheets, Geometry, Iterations, Run) archives 4 input chunks — and GH1 binds archived
             // param chunks to registered params BY INDEX, which would land Iterations on Options and Run on
@@ -434,6 +456,7 @@ namespace opennest_2
             Eto.Forms.RadioMenuItem controller = null;
             for (int k = 0; k < opt.ChoiceLabels.Count; k++)
             {
+                if (!NestOptionCatalog.ShowChoice(_host.Options, opt.Key, k)) continue;
                 int idx = k;
                 var item = new Eto.Forms.RadioMenuItem(controller)
                 {
@@ -445,6 +468,12 @@ namespace opennest_2
                 {
                     if (opt.SelectedIndex != idx)
                     {
+                        if (_host is NestOptionsHostComponent component &&
+                            (opt.Key == "nesting_engine" || opt.Key == "placement_type" || opt.Key == "tightening"))
+                        {
+                            component.ChangePackingChoice(opt, idx);
+                            return;
+                        }
                         opt.SelectedIndex = idx;
                         _host.OnOptionChanged(opt);
                     }

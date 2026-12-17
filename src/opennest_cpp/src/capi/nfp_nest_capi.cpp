@@ -68,7 +68,7 @@ NestConfig toConfig(const NfpParams* p) {
     // convex voids). Kept separate from useHoles (which remains a no-op) so enabling hole nesting
     // does not silently change existing layouts.
     c.exactVoids     = (p->exactVoids != 0);
-    c.parallelPopulation = (p->mode == 1) && (p->useParallel != 0);
+    c.parallelPopulation = (p->mode == 1 || p->mode == nfp_ordered_mode()) && (p->useParallel != 0);
     if (c.faithful) {
         // The canonical C# Background.placeParts has NO compaction / edge-sampling — turn the
         // C++ additions off so faithful mode mirrors it.
@@ -362,6 +362,9 @@ int rectFastPath(NestingContext& ctx, const NestConfig& cfg, const NfpParams* pa
 
 // ============================================================================
 
+// Capability query lets managed callers detect older binaries before solving.
+NFP_API int nfp_ordered_mode(void) { return 3; }
+
 NFP_API int nfp_nest(
     int           part_count,
     const int*    part_vertex_counts,
@@ -385,6 +388,38 @@ NFP_API int nfp_nest(
     int*          out_part_index,
     int*          out_n_sheets,
     double*       out_fitness)
+{
+    return nfp_nest_at(part_count, part_vertex_counts, part_xy, part_quantities, part_rotations,
+                       part_hole_counts, part_hole_vertex_counts, part_hole_xy,
+                       sheet_count, sheet_vertex_counts, sheet_xy, sheet_hole_counts,
+                       sheet_hole_vertex_counts, sheet_hole_xy, params, out_tx, out_ty,
+                       out_angle, out_sheet_id, out_part_index, out_n_sheets, out_fitness, 0, 0, 0);
+}
+
+NFP_API int nfp_nest_at(
+    int           part_count,
+    const int*    part_vertex_counts,
+    const double* part_xy,
+    const int*    part_quantities,
+    const int*    part_rotations,
+    const int*    part_hole_counts,
+    const int*    part_hole_vertex_counts,
+    const double* part_hole_xy,
+    int           sheet_count,
+    const int*    sheet_vertex_counts,
+    const double* sheet_xy,
+    const int*    sheet_hole_counts,
+    const int*    sheet_hole_vertex_counts,
+    const double* sheet_hole_xy,
+    const NfpParams* params,
+    double*       out_tx,
+    double*       out_ty,
+    double*       out_angle,
+    int*          out_sheet_id,
+    int*          out_part_index,
+    int*          out_n_sheets,
+    double*       out_fitness,
+            int hasTarget, double targetX, double targetY)
 {
     if (!params || part_count <= 0 || sheet_count <= 0) return -1;
 
@@ -414,7 +449,13 @@ NFP_API int nfp_nest(
     } deadlineGuard;
 
     NestConfig cfg = toConfig(params);
-    const int mode = params->mode;
+    cfg.hasTarget = hasTarget != 0;
+    cfg.targetX = targetX;
+    cfg.targetY = targetY;
+    // The generic post-pass and MaxRects use different scoring objectives.
+    if (cfg.usesPackingScore()) cfg.compactionPasses = 0;
+    cfg.preserveOrder = params->mode == nfp_ordered_mode();
+    const int mode = cfg.preserveOrder ? 1 : params->mode;
 
     // stagnationGens semantics: >0 explicit; -1 never early-exit; 0 = AUTO — defaults to 30
     // when a time budget is set, so "converged = stop" is the default and the reported solve
@@ -445,7 +486,7 @@ NFP_API int nfp_nest(
     // deterministically with MaxRects, skipping the NFP/GA entirely. Any non-rectangle input makes
     // this return -1 and fall through to the genetic algorithm unchanged.
     {
-        int fastRc = rectFastPath(ctx, cfg, params, instancePart,
+        int fastRc = (cfg.preserveOrder || cfg.usesPackingScore()) ? -1 : rectFastPath(ctx, cfg, params, instancePart,
                                   out_tx, out_ty, out_angle, out_sheet_id, out_part_index,
                                   out_n_sheets, out_fitness);
         if (fastRc >= 0) return fastRc;

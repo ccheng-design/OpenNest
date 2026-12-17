@@ -41,7 +41,7 @@ namespace opennest_2
         public override Guid ComponentGuid => new Guid("9C4E1B27-6A8F-4D3B-8E52-71A0D2C5B9F4");
 
         private static List<NestOption> OptionsFor(int solver)
-            => solver == SOLVER_COLLISION ? NestOptionCatalog.Collision() : NestOptionCatalog.OpenNest2();
+            => solver == SOLVER_COLLISION ? NestOptionCatalog.Collision() : NestOptionCatalog.TrialOptions(true);
 
         protected override void RegisterInputParams(GH_Component.GH_InputParamManager pManager)
         {
@@ -168,7 +168,9 @@ namespace opennest_2
                         var ip = new Param_Integer();
                         for (int i = 0; i < o.ChoiceTokens.Count; i++)
                             if (int.TryParse(o.ChoiceTokens[i], out int tok)) ip.AddNamedValue(o.ChoiceLabels[i], tok);
-                        if (int.TryParse(o.ChoiceTokens[o.SelectedIndex], out int dflt)) ip.SetPersistentData(dflt);
+                        // Leave new inputs unset so an old wired panel does not mask the trial dropdowns.
+                        if (o.Key != "nesting_engine" && o.Key != "tightening" &&
+                            int.TryParse(o.ChoiceTokens[o.SelectedIndex], out int dflt)) ip.SetPersistentData(dflt);
                         p = ip;
                         break;
                     case NestOptionKind.Number when o.Decimals == 0:
@@ -226,9 +228,16 @@ namespace opennest_2
             }
 
             var opts = OptionsFor(_solver);
-            for (int i = 0; i < opts.Count; i++) ReadOptionInput(DA, i + 1, opts[i]);
+            int count = Math.Min(opts.Count, Params.Input.Count - 1);
             var tokens = new List<string>(opts.Count);
-            foreach (var o in opts) tokens.Add(o.EmitToken());
+            for (int i = 0; i < count; i++)
+            {
+                var o = opts[i];
+                if ((o.Key == "nesting_engine" || o.Key == "tightening") && Params.Input[i+1].VolatileDataCount == 0)
+                    continue;
+                ReadOptionInput(DA, i + 1, o);
+                tokens.Add(o.EmitToken());
+            }
             DA.SetDataList(0, tokens);
         }
 

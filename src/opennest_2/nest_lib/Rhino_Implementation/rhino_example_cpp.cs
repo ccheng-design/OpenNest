@@ -8,14 +8,28 @@ using Rhino.Geometry;
 
 namespace nest_lib
 {
+    internal sealed class PackingMethodException : InvalidOperationException
+    {
+        public PackingMethodException(string message) : base(message) { }
+    }
+
     // C++ DLL solver backend for rhino_example. Builds the same parts/sheets the managed engine uses,
     // calls nfp_nest.dll (Boost.Polygon NFP + GA), and writes the placement back into context.Polygons
     // (x, y, rotation, sheet) so get_results / the GH output assembly are reused verbatim.
     public partial class rhino_example
     {
+        // NESTING ORDER | A null sequence enables automatic ordering.
+        public int[] PartOrder { get; set; }
+        public Point3d GravityPoint { get; set; } = Point3d.Unset;
+
+        public int PackingEngine { get; set; }
+        public int Tightening { get; set; }
+        public string ManagedPackingName { get; private set; }
+
         private void run_cpp()
         {
             // Build partsLocal (offset display geometry) + assign ids exactly like the managed path.
+            ManagedPackingName = null;
             context.init();
 
             int N = context.Polygons.Count;
@@ -38,6 +52,10 @@ namespace nest_lib
                 }
                 list.Add(i);
             }
+            // NESTING ORDER | Send groups in the requested order and preserve output IDs.
+            // Keep original source IDs for preview, transforms and copy lookup.
+            if (PartOrder != null)
+                srcOrder = new List<int>(PartOrder).FindAll(instancesBySource.ContainsKey);
             int G = srcOrder.Count;
 
             // --- part arrays (UN-offset XY geometry; the DLL applies the spacing offset internally) ---
@@ -94,6 +112,64 @@ namespace nest_lib
                     }
             }
 
+            // Managed choices run independently and never enter the native placement enum.
+            var choice = SvgNest.Config.placementType;
+            string mismatch = RectangularPacking.Incompatible(PackingEngine,(int)choice,Tightening);
+            if (mismatch != null) throw new PackingMethodException(mismatch);
+            bool post = Tightening == 1 || Tightening == 2 || Tightening == 4;
+            var postStock = post ? StripPacking.Read(svc.ToArray(), sxy.ToArray(), null) : null;
+            if (post && (postStock == null || shc.Exists(v=>v!=0)))
+                throw new PackingMethodException("Jostle, Directional and Automatic require rectangular sheets without holes. Use None or NFP Compaction.");
+            void Compact(StripPacking.Layout result)
+            {
+                if (post && !StopRequested)
+                    RectangularPacking.Compact(Tightening,postStock,pvc.ToArray(),pxy.ToArray(),result,
+                        SvgNest.Config.spacing,SvgNest.Config.sheetSpacing,()=>StopRequested);
+            }
+            if (PackingEngine == 2 || (int)choice >= (int)PlacementTypeEnum.stripPacking)
+            {
+                bool strip = choice == PlacementTypeEnum.stripPacking;
+                var method = (RectangularPacking.Method)(int)choice;
+                string name = strip ? "Strip Packing" : (PackingEngine == 2 ? "MaxRects / " : "") + method;
+                if (shc.Exists(v => v != 0) || (strip && phc.Exists(v => v != 0)))
+                    throw new PackingMethodException(name + " requires sheets without holes." +
+                        (strip ? " Strip Packing also requires parts without holes." : ""));
+                var parts = StripPacking.Read(pvc.ToArray(), pxy.ToArray(), pqty.ToArray(), !strip);
+                var stock = StripPacking.Read(svc.ToArray(), sxy.ToArray(), null);
+                if (parts == null || stock == null || stock.Length == 0 ||
+                    Array.Exists(stock, b => Math.Abs(b.W-stock[0].W)>1e-8 || Math.Abs(b.H-stock[0].H)>1e-8))
+                    throw new PackingMethodException(name + " requires identical rectangular sheets and " +
+                        (strip ? "near-rectangular parts." : "valid part outlines."));
+                StripPacking.Layout layout;
+                if (strip)
+                    layout = StripPacking.Best(parts, stock, SvgNest.Config.spacing,
+                                               SvgNest.Config.sheetSpacing, PartOrder != null);
+                else
+                {
+                    bool[] turns = Array.ConvertAll(parts, p => {
+                        int count = prot[p.Group] > 0 ? prot[p.Group] : SvgNest.Config.rotations;
+                        return count > 0 && count % 4 == 0;
+                    });
+                    layout = RectangularPacking.Solve(method, parts, stock, SvgNest.Config.spacing,
+                        SvgNest.Config.sheetSpacing, turns, PartOrder != null, () => StopRequested);
+                }
+                if (layout == null || layout.X.Length != N)
+                    throw new PackingMethodException(StopRequested ? "Packing cancelled." :
+                        name + " could not place all parts. Try more sheets, automatic order or another packing method.");
+                Compact(layout);
+                applyDllLayout(srcOrder, instancesBySource, sheetOx, sheetOy,
+                               layout.X, layout.Y, layout.Angle ?? new double[N], layout.Sheet, layout.Group);
+                ManagedPackingName = name;
+                CurrentGeneration = 1;
+                CurrentFitness = 1 + System.Linq.Enumerable.Max(layout.Sheet);
+                return;
+            }
+
+            if (PackingEngine == 1 || Tightening == 3)
+            {
+                RectangularPacking.RequirePolygonPath(svc,sxy);
+                ManagedPackingName = "NFP / " + choice;
+            }
             var pr = new NfpParams
             {
                 placementType  = (int)SvgNest.Config.placementType,
@@ -116,14 +192,15 @@ namespace nest_lib
                 // max-tightness opt-in (4-5x slower first run); off by default. Compaction off (the
                 // C++ compaction was empirically worse + slower). More rotations (num_of_rotations 8)
                 // packs tighter and is ~free with the parallel cache.
-                mode           = 1,
+                // NESTING ORDER | Select fixed order only when a list is supplied.
+                mode           = PartOrder == null ? 1 : NfpNestWrapper.nfp_ordered_mode(),
                 generations    = Math.Max(1, max_iterations),
                 numSeeds       = 0,
                 useParallel    = 1,
                 timeBudgetSecs = 0,
                 maxSheets      = 0,
                 edgeSamples      = -1,
-                compactionPasses = 0,
+                compactionPasses = Tightening == 3 ? 3 : 0,
                 tryAllRotations  = TryAllRotations,
                 exactNfp         = ExactNfp,
                 // Stop early once the best layout has not improved for 30 generations AND all parts
@@ -155,6 +232,18 @@ namespace nest_lib
 
             var solveTask = Task.Run(() =>
             {
+                // OPENNEST PACKING | Keep the legacy entry point for original strategies.
+                if (pr.placementType >= 3)
+                {
+                    bool target = GravityPoint.IsValid;
+                    placed = NfpNestWrapper.nfp_nest_at(
+                        G, pvcA, pxyA, pqtyA, protA, phcA, phvcA, phxyA,
+                        S, svcA, sxyA, shcA, shvcA, shxyA,
+                        ref pr, tx, ty, ang, sid, pidx, out nSheets, out fitness,
+                        target ? 1 : 0, target ? GravityPoint.X - sheetOx[0] : 0,
+                        target ? GravityPoint.Y - sheetOy[0] : 0);
+                    return;
+                }
                 placed = NfpNestWrapper.nfp_nest(
                     G, pvcA, pxyA, pqtyA, protA, phcA, phvcA, phxyA,
                     S, svcA, sxyA, shcA, shvcA, shxyA,
@@ -184,7 +273,9 @@ namespace nest_lib
             }
             try { solveTask.Wait(); } catch (Exception ex) { RhinoApp.WriteLine(ex.ToString()); }
 
-            // Final layout.
+            // Final layout. Do not change any live preview or failed native result.
+            if (placed > 0 && post)
+                Compact(new StripPacking.Layout { X=tx, Y=ty, Angle=ang, Sheet=sid, Group=pidx });
             applyDllLayout(srcOrder, instancesBySource, sheetOx, sheetOy, tx, ty, ang, sid, pidx);
             CurrentGeneration = (int)Math.Max(1, max_iterations);
             CurrentFitness = fitness;

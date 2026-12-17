@@ -5,11 +5,18 @@ namespace nest {
 enum class PlacementTypeEnum {
     box = 0,
     gravity = 1,
-    squeeze = 2
+    squeeze = 2,
+    bottomLeft = 3, customGravity = 4, commonEdge = 5, minimumWaste = 6
 };
 
 /// Nesting configuration
 struct NestConfig {
+    bool preserveOrder = false;
+    bool hasTarget = false;
+    double targetX = 0, targetY = 0;
+    bool usesPackingScore() const {
+        return placementType >= PlacementTypeEnum::bottomLeft && placementType <= PlacementTypeEnum::minimumWaste;
+    }
     PlacementTypeEnum placementType = PlacementTypeEnum::box;
     double curveTolerance = 0.72;
     double clipperScale = 10000000;

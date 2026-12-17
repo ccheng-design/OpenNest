@@ -703,7 +703,7 @@ namespace nest_lib
 
     public enum PlacementTypeEnum
     {
-        box = 0, gravity = 1, squeeze = 2
+        box = 0, gravity = 1, squeeze = 2, bottomLeft = 3, customGravity = 4, commonEdge = 5, minimumWaste = 6, stripPacking = 7, jostle = 8, guillotine = 9, shelf = 10
     }
 
     public class DbCacheKey

@@ -37,6 +37,11 @@ namespace opennest_2
         private enum Phase { Idle, Computing, Ready }
         private volatile Phase _phase = Phase.Idle;
         private System.Threading.Tasks.Task _task;
+        // NESTING ORDER | Store the order for each batch.
+        private int[][] _batchOrders;
+        private Point3d _gravityPoint = Point3d.Unset;
+        private string _packingError;
+        private int _pendingEngine, _pendingTightening;
         private nest_lib.rhino_example _pendingNest;            // managed GA solver, spans the two passes
         private nest_rhino_lib.nest_geo _pendingNestGeo;
         private string _pendingFont = "MecSoft_Font-1 1";
@@ -163,7 +168,7 @@ namespace opennest_2
         private void BuildOptions()
         {
             _options.Clear();
-            _options.AddRange(NestOptionCatalog.OpenNest2());
+            _options.AddRange(NestOptionCatalog.TrialOptions());
         }
 
         // Rebuild the "name value" token list the existing pipeline consumes. Order is LOAD-BEARING: the C# ctor
@@ -252,6 +257,12 @@ namespace opennest_2
             pManager.AddIntegerParameter("Iterations", "Iterations", "GA generations to evolve. Each generation evaluates the whole population and keeps the best, so the result improves over generations. ~10-40 typical (a live orange preview tightens as it runs; press ESC to stop and keep the best). Pair with the 'population' option (default 10).", GH_ParamAccess.item, 10);
             // Standard Run input (replaces the old on-canvas Run button). Wire a Boolean Toggle.
             pManager.AddBooleanParameter("Run", "Run", "Wire a Boolean Toggle. TRUE = solve now and re-solve when an input changes (background thread, live preview); FALSE = output nothing and clear the previous result (blank outputs + cleared preview). (Options are still edited on the component body; ESC stops a running solve but keeps the partial result while Run is held TRUE.)", GH_ParamAccess.item, false);
+            // NESTING ORDER | Add the optional Order input after Run.
+            pManager.AddIntegerParameter("Order", "Order", "Optional placement sequence. List each zero-based geometry group index once, e.g. 2,0,1. Copies stay together. Separate batches follow this sequence within each batch. Empty = automatic.", GH_ParamAccess.list);
+            pManager[5].Optional = true;
+            // OPENNEST PACKING | Keep existing input indices stable.
+            pManager.AddPointParameter("Gravity Point", "Gravity Point", "Custom Gravity target in world XY on the first sheet. Its offset from that sheet's lower-left bounds repeats on each sheet. Empty = each sheet's center.", GH_ParamAccess.item);
+            pManager[6].Optional = true;
             pManager[2].Optional = true;   // Options
             pManager[3].Optional = true;   // Iterations (has a default)
             pManager[4].Optional = true;   // Run
@@ -439,9 +450,48 @@ namespace opennest_2
                     return;
                 }
                 // nest_sheets is already a combined duplicate (see CombineSheets); merged/batchGeos are dups too.
+                // NESTING ORDER | Validate group indices and check native solver support.
+                var order = new List<int>();
+                DA.GetDataList(5, order);
+                int groupCount = merged.boundary_sorted?.Count ?? 0;
+                if (order.Count > 0)
+                {
+                    string error = null;
+                    if (order.Count != groupCount || order.Any(i => i < 0 || i >= groupCount)
+                        || order.Distinct().Count() != groupCount)
+                        error = $"Order must contain each of the {groupCount} geometry group indices exactly once, starting at index 0.";
+                    else
+                    {
+                        try { NfpNest.NfpNestWrapper.nfp_ordered_mode(); }
+                        catch (EntryPointNotFoundException) { error = "Order requires the updated nfp_nest.dll. Install it alongside OpenNest2 and restart Rhino."; }
+                        catch (DllNotFoundException) { error = "Cannot load nfp_nest.dll for ordered placement."; }
+                        catch (BadImageFormatException) { error = "The installed nfp_nest.dll is incompatible with Rhino."; }
+                    }
+                    if (error != null)
+                    {
+                        ReleaseEngine();
+                        AddRuntimeMessage(GH_RuntimeMessageLevel.Error, error);
+                        this.Message = "Order error";
+                        return;
+                    }
+                }
                 this.nest_geos.Add(merged);
+                _gravityPoint = Point3d.Unset;
+                if (OptChoiceIndex("placement_type", 1) == 4)
+                    DA.GetData(6, ref _gravityPoint);
 
                 // Options now come from the on-canvas controls, not a wired string input.
+                _pendingEngine = OptChoiceIndex("nesting_engine");
+                _pendingTightening = OptChoiceIndex("tightening");
+                int placement = OptChoiceIndex("placement_type", 1);
+                string mismatch = nest_lib.RectangularPacking.Incompatible(_pendingEngine, placement, _pendingTightening);
+                if (mismatch != null)
+                {
+                    ReleaseEngine();
+                    AddRuntimeMessage(GH_RuntimeMessageLevel.Error, mismatch);
+                    this.Message = "Check packing options";
+                    return;
+                }
                 List<string> parameters_text = BuildOptionStrings();
                 List<double> parameters = new List<double>();
                 for (int i = 0; i < parameters_text.Count - 1; i++)
@@ -507,6 +557,15 @@ namespace opennest_2
                 {
                     // ---- BATCH MODE: each batch nests across its OWN sheets (multi-sheet), see RunBatchSolveCore. ----
                     _batchActive = true; _batchCancel = false;
+                    // NESTING ORDER | Convert global indices to local indices for each batch.
+                    _batchOrders = null;
+                    if (order.Count > 0)
+                    {
+                        var localOrders = Enumerable.Range(0, batches.Count).Select(_ => new List<int>()).ToArray();
+                        foreach (int group in order)
+                            localOrders[_pendingGroupBatch[group]].Add(_pendingGroupLocal[group]);
+                        _batchOrders = localOrders.Select(indices => indices.ToArray()).ToArray();
+                    }
                     _pendingBatches = batches;
                     _pendingSheets = nest_sheets;
                     _pendingBatchSheets = batchSheets;
@@ -532,6 +591,11 @@ namespace opennest_2
                 try
                 {
                     _pendingNest = new nest_lib.rhino_example(ref nest_sheets, ref nest_geo_dup, parameters, max_iterations);
+                    // NESTING ORDER | Pass the sequence to the combined solve.
+                    _pendingNest.PackingEngine = _pendingEngine;
+                    _pendingNest.Tightening = _pendingTightening;
+                    _pendingNest.GravityPoint = _gravityPoint;
+                    _pendingNest.PartOrder = order.Count == 0 ? null : order.ToArray();
                     _pendingNest.TryAllRotations = allRotations;
                     _pendingNest.ExactNfp = exactNfp;
                     _pendingNest.UseHoles = useHoles;
@@ -571,6 +635,14 @@ namespace opennest_2
             ResetDisplayLists();
             try
             {
+                if (_packingError != null)
+                {
+                    _phase = Phase.Idle;
+                    StopClocks();
+                    AddRuntimeMessage(GH_RuntimeMessageLevel.Error, _packingError);
+                    this.Message = "Packing stopped";
+                    return;
+                }
                 nest_lib.rhino_example nest = _pendingNest;
                 var nest_geo = _pendingNestGeo;
                 string font_and_size = _pendingFont;
@@ -582,7 +654,17 @@ namespace opennest_2
                 }
                 this.simplified_borders.AddRange(nest.simplified_polygons);
                 this.Message = (_cancelled ? ("stopped @ gen " + nest.CurrentGeneration) : (nest.CurrentGeneration + " gens"))
-                             + "   →   " + nest.output_sheets.Count + " sheet(s)";
+                             + "   →   " + nest.output_sheets.Count + " sheet(s)"
+                             + " | Native";
+                if (nest.ManagedPackingName != null)
+                    this.Message = nest.ManagedPackingName + " | " + nest.output_sheets.Count + " sheet(s)";
+                if (!_cancelled && nest.Tightening != 0)
+                {
+                    this.Message += " | " + Opt("tightening").ChoiceLabels[nest.Tightening];
+                    if (nest.ManagedPackingName == "Guillotine" || nest.ManagedPackingName == "Shelf")
+                        AddRuntimeMessage(GH_RuntimeMessageLevel.Remark,
+                            "Tightening may change the original rows or straight cuts. Choose None to preserve them.");
+                }
 
                 ///////////////////////////////////////////////////////////////////////////////////
                 //output
@@ -769,8 +851,13 @@ namespace opennest_2
         {
             try
             {
+                _packingError = null;
                 if (_batchActive) RunBatchSolveCore();
                 else _pendingNest.static_solver(ref _pendingNestGeo);
+            }
+            catch (nest_lib.PackingMethodException ex)
+            {
+                _packingError = ex.Message;
             }
             catch (Exception ex) { Rhino.RhinoApp.WriteLine(ex.ToString()); }
             finally { ReleaseEngine(); }   // frees the engine AND wakes the next queued component
@@ -806,6 +893,11 @@ namespace opennest_2
                 var geoRef = batches[b];
                 var nest = new nest_lib.rhino_example(ref bs, ref geoRef, parameters, iters)
                 {
+                    // NESTING ORDER | Pass the local sequence to this batch.
+                    PackingEngine = _pendingEngine,
+                    Tightening = _pendingTightening,
+                    GravityPoint = _gravityPoint,
+                    PartOrder = _batchOrders?[b],
                     TryAllRotations = _pendingAllRot,
                     ExactNfp = _pendingExactNfp,
                     UseHoles = _pendingUseHoles,
@@ -991,7 +1083,19 @@ namespace opennest_2
             // batch isn't in BuildOptionStrings (it must not enter the engine's parameters[]), so fold it into
             // the signature explicitly — otherwise a live batch toggle wouldn't re-solve.
             var toks = BuildOptionStrings();
+            toks.Add("nesting_engine " + OptChoiceIndex("nesting_engine"));
+            toks.Add("tightening " + OptChoiceIndex("tightening"));
             toks.Add("batch " + OptChoiceIndex("batch", 1));
+            // NESTING ORDER | Restart live nesting when the sequence changes.
+            var order = new List<int>();
+            DA.GetDataList(5, order);
+            toks.Add("order " + string.Join(",", order));
+            if (OptChoiceIndex("placement_type", 1) == 4)
+            {
+                var target = Point3d.Unset;
+                if (DA.GetData(6, ref target) && target.IsValid)
+                    toks.Add(FormattableString.Invariant($"target {target.X:R} {target.Y:R}"));
+            }
             _pendingSig = SigOfTrees(DA, it, toks);
             _pendingIter = it;
             return _pendingSig != _solvedSig;

@@ -1,3 +1,4 @@
+#include "NfpAlignment.h"
 #include "NfpWorker.h"
 #include <iostream>
 #include <cmath>
@@ -204,7 +205,7 @@ namespace {
     double contactLength(const NFP& part, double sx, double sy,
                          const std::vector<std::shared_ptr<NFP>>& placed,
                          const std::vector<PlacementItem>& placements,
-                         const NFP& sheet, double tol) {
+                         const NFP& sheet, double tol, bool includeSheet = true) {
         double contact = 0;
         const int pn = part.length();
         for (int i = 0, ip = pn - 1; i < pn; ip = i++) {
@@ -225,12 +226,89 @@ namespace {
                     contact += segmentContact(a1, a2, b1, b2, tol);
                 }
             }
-            const int sn = sheet.length();
+            const int sn = includeSheet ? sheet.length() : 0;
             for (int j = 0, jp = sn - 1; j < sn; jp = j++) {
                 contact += segmentContact(a1, a2, sheet[jp], sheet[j], tol);
             }
         }
         return contact;
+    }
+
+    // OPENNEST PACKING: all scores are costs. Compare secondary keys only on a tie.
+    struct PackingPick {
+        bool valid = false;
+        double cost = 0, tie = 0, x = 0, y = 0, sx = 0, sy = 0;
+        bool beats(const PackingPick& b) const {
+            if (!valid || !b.valid) return valid;
+            if (std::abs(cost - b.cost) > 1e-9) return cost < b.cost;
+            if (std::abs(tie - b.tie) > 1e-9) return tie < b.tie;
+            return y < b.y || (y == b.y && x < b.x);
+        }
+    };
+
+    // Region vertices are positions of the part's first vertex, not translation vectors.
+    PackingPick choosePacking(const NestConfig& cfg, const NFP& sheet, const NFP& part,
+                              const std::vector<NFP>& region, const PolygonBounds& used,
+                              const std::vector<std::shared_ptr<NFP>>& placed,
+                              const std::vector<PlacementItem>& shifts) {
+        const auto stock = GeometryUtil::getPolygonBounds(sheet);
+        const auto box = GeometryUtil::getPolygonBounds(part);
+        const double w = std::max(stock.width, 1e-12), h = std::max(stock.height, 1e-12);
+        const double tx = cfg.hasTarget ? cfg.targetX : stock.x + w / 2;
+        const double ty = cfg.hasTarget ? cfg.targetY : stock.y + h / 2;
+        const double ax = tx - box.x - box.width / 2 + part[0].x;
+        const double ay = ty - box.y - box.height / 2 + part[0].y;
+        PackingPick best;
+        auto consider = [&](double px, double py) {
+            PackingPick v;
+            v.valid = true;
+            v.sx = px - part[0].x; v.sy = py - part[0].y;
+            v.x = box.x + v.sx; v.y = box.y + v.sy;
+            double l = v.x, b = v.y, r = l + box.width, t = b + box.height;
+            if (!placed.empty()) {
+                l = std::min(l, used.x); b = std::min(b, used.y);
+                r = std::max(r, used.x + used.width); t = std::max(t, used.y + used.height);
+            }
+            v.tie = (r - l) * (t - b) / (w * h);
+            switch (cfg.placementType) {
+            case PlacementTypeEnum::customGravity:
+                v.cost = std::hypot(px - ax, py - ay) / std::hypot(w, h);
+                break;
+            case PlacementTypeEnum::commonEdge:
+                // Exclude the stock perimeter. Contact is between the supplied offset outlines.
+                v.cost = -contactLength(part, v.sx, v.sy, placed, shifts, sheet,
+                                        std::max(1e-9, 2.0 / cfg.clipperScale), false) / (w + h);
+                break;
+            case PlacementTypeEnum::minimumWaste:
+                // Preserve the largest full-length strip beside the occupied bounding box.
+                // Exact strip area fraction on rectangular stock, a proxy on irregular stock.
+                v.cost = 1 - std::max({(l-stock.x)/w, (stock.x+w-r)/w,
+                                      (b-stock.y)/h, (stock.y+h-t)/h});
+                break;
+            default: // Bottom Left
+                v.cost = (v.y - stock.y) / h;
+                v.tie = (v.x - stock.x) / w;
+            }
+            if (v.beats(best)) best = v;
+        };
+        const bool gravity = cfg.placementType == PlacementTypeEnum::customGravity;
+        if (gravity && regionContains(region, ax, ay)) {
+            consider(ax, ay);
+            return best;
+        }
+        for (const auto& loop : region) {
+            for (int i = 0, j = loop.length() - 1; i < loop.length(); j = i++) {
+                const auto& a = loop[j]; const auto& b = loop[i];
+                consider(b.x, b.y);
+                if (!gravity) continue;
+                // Nearest feasible center can be inside an edge, including a hole boundary.
+                const double dx = b.x - a.x, dy = b.y - a.y, d2 = dx*dx + dy*dy;
+                if (d2 <= 0) continue;
+                const double u = ((ax-a.x)*dx + (ay-a.y)*dy) / d2;
+                if (u > 0 && u < 1) consider(a.x + dx*u, a.y + dy*u);
+            }
+        }
+        return best;
     }
 
     /// Find a strictly interior point of a loop (area-weighted centroid, falling back
@@ -1238,6 +1316,8 @@ SheetPlacement NfpWorker::placeParts(std::vector<std::shared_ptr<NFP>> sheets, s
         std::vector<std::shared_ptr<NFP>> placed;
         std::vector<PlacementItem> placements;
 
+        const bool special = config.usesPackingScore();
+        double packingCost = 0;
         // open a new sheet
         auto sheet = sheets.front();
         sheets.erase(sheets.begin());
@@ -1378,10 +1458,28 @@ SheetPlacement NfpWorker::placeParts(std::vector<std::shared_ptr<NFP>> sheets, s
             hasPosition = false;
 
             if (placed.empty()) {
+                PackingPick first;
                 // first placement — top left corner across all rotation candidates
                 for (auto& cand : rotationCandidates) {
                     auto& candPart = cand.rotatedPart;
                     auto& sheetNfp = cand.sheetNfp;
+                    if (special) {
+                        std::vector<NFP> region;
+                        const auto& paths = sheetNfpClipperCache.at(makeClipKey(candPart->source.value_or(-1), candPart->Rotation));
+                        for (const auto& path : paths) region.push_back(toNestCoordinates(path, config.clipperScale));
+                        auto pick = choosePacking(config, *sheet, *candPart, region, {}, placed, placements);
+                        if (pick.beats(first)) {
+                            first = pick;
+                            packingCost = pick.cost;
+                            position = PlacementItem();
+                            position.x = pick.sx; position.y = pick.sy;
+                            position.id = candPart->Id; position.rotation = candPart->Rotation;
+                            position.source = candPart->source.value();
+                            hasPosition = true;
+                            part = candPart;
+                        }
+                        continue;
+                    }
                     for (j = 0; j < static_cast<int>(sheetNfp.size()); j++) {
                         for (k = 0; k < sheetNfp[j]->length(); k++) {
                             if (!hasPosition ||
@@ -1431,7 +1529,7 @@ SheetPlacement NfpWorker::placeParts(std::vector<std::shared_ptr<NFP>> sheets, s
             PolygonBounds allbounds;
             bool useHull = false;
             std::vector<HullPt> sortedAllPts;   // squeeze: layout hull, pre-sorted once per part
-            if (config.placementType == PlacementTypeEnum::gravity || config.placementType == PlacementTypeEnum::box) {
+            if (special || config.placementType == PlacementTypeEnum::gravity || config.placementType == PlacementTypeEnum::box) {
                 allbounds = GeometryUtil::getPolygonBounds(allpoints);
             } else {
                 auto hullResult = getHull(allpoints);
@@ -1460,6 +1558,7 @@ SheetPlacement NfpWorker::placeParts(std::vector<std::shared_ptr<NFP>> sheets, s
 
             // Per-candidate result for parallel evaluation
             struct CandResult {
+                PackingPick pick;
                 bool valid = false;
                 double bestArea = 0;
                 double bestWidth = 0;
@@ -1545,6 +1644,20 @@ SheetPlacement NfpWorker::placeParts(std::vector<std::shared_ptr<NFP>> sheets, s
                         nf = densifyPath(nf, config.edgeSamples);
                 }
 
+                if (special) {
+                    result.pick = choosePacking(config, *sheet, *candPart, localFinalNfpList,
+                                                allbounds, placed, placements);
+                    if (!result.pick.valid) return;
+                    result.valid = true;
+                    result.position.id = candPart->Id;
+                    result.position.x = result.pick.sx; result.position.y = result.pick.sy;
+                    result.position.rotation = candPart->Rotation;
+                    result.position.source = candPart->source.value();
+                    result.part = candPart;
+                    result.combinedNfp = std::move(unionResult);
+                    return;
+                }
+
                 // Compute part bounds for this rotation
                 PolygonBounds partbounds;
                 if (!useHull) {
@@ -1586,62 +1699,75 @@ SheetPlacement NfpWorker::placeParts(std::vector<std::shared_ptr<NFP>> sheets, s
                 std::vector<CandPos> contactCands;
                 if (useContact) contactCands.reserve(256);
 
-                for (int jj = 0; jj < static_cast<int>(localFinalNfpList.size()); jj++) {
-                    auto& nf = localFinalNfpList[jj];
-                    for (int kk = 0; kk < nf.length(); kk++) {
-                        const double sx = nf[kk].x - (*candPart)[0].x;
-                        const double sy = nf[kk].y - (*candPart)[0].y;
+                auto scorePosition = [&](double sx, double sy) {
+                    double area = 0;
+                    double rectWidth = 0;
 
-                        double area = 0;
-                        double rectWidth = 0;
+                    if (bboxScoring) {
+                        const double cminx = std::min(abMinX, partbounds.x + sx);
+                        const double cminy = std::min(abMinY, partbounds.y + sy);
+                        const double cmaxx = std::max(abMaxX, partbounds.x + partbounds.width + sx);
+                        const double cmaxy = std::max(abMaxY, partbounds.y + partbounds.height + sy);
+                        rectWidth = cmaxx - cminx;
+                        const double rectHeight = cmaxy - cminy;
 
-                        if (bboxScoring) {
-                            const double cminx = std::min(abMinX, partbounds.x + sx);
-                            const double cminy = std::min(abMinY, partbounds.y + sy);
-                            const double cmaxx = std::max(abMaxX, partbounds.x + partbounds.width + sx);
-                            const double cmaxy = std::max(abMaxY, partbounds.y + partbounds.height + sy);
-                            rectWidth = cmaxx - cminx;
-                            const double rectHeight = cmaxy - cminy;
-
-                            if (config.placementType == PlacementTypeEnum::gravity) {
-                                area = 2.0 * rectWidth + 1.0 * rectHeight;
-                            } else {
-                                area = rectWidth * rectHeight;
-                            }
-
-                            if (config.gravityWeight > 0) {
-                                double partCx = partbounds.x + partbounds.width / 2.0 + sx;
-                                double partCy = partbounds.y + partbounds.height / 2.0 + sy;
-                                double dist = std::sqrt((partCx - gravityCx) * (partCx - gravityCx) +
-                                                        (partCy - gravityCy) * (partCy - gravityCy));
-                                area += config.gravityWeight * dist;
-                            }
+                        if (config.placementType == PlacementTypeEnum::gravity) {
+                            area = 2.0 * rectWidth + 1.0 * rectHeight;
                         } else {
-                            area = hullAreaMergedSorted(sortedAllPts, sortedPartPts, sx, sy,
-                                                        hullScratch, upperScratch, lowerScratch);
+                            area = rectWidth * rectHeight;
                         }
 
-                        if (useContact) {
-                            contactCands.push_back({sx, sy, area, rectWidth});
-                            continue;
+                        if (config.gravityWeight > 0) {
+                            double partCx = partbounds.x + partbounds.width / 2.0 + sx;
+                            double partCy = partbounds.y + partbounds.height / 2.0 + sy;
+                            double dist = std::sqrt((partCx - gravityCx) * (partCx - gravityCx) +
+                                                    (partCy - gravityCy) * (partCy - gravityCy));
+                            area += config.gravityWeight * dist;
                         }
+                    } else {
+                        area = hullAreaMergedSorted(sortedAllPts, sortedPartPts, sx, sy,
+                                                    hullScratch, upperScratch, lowerScratch);
+                    }
 
-                        if (!localMinArea.has_value() ||
-                            area < *localMinArea ||
-                            (GeometryUtil::_almostEqual(*localMinArea, area) && (!localMinX.has_value() || sx < *localMinX)) ||
-                            (GeometryUtil::_almostEqual(*localMinArea, area) && localMinX.has_value() && GeometryUtil::_almostEqual(sx, *localMinX) && sy < localMinY)) {
-                            localMinArea = area;
-                            result.bestArea = area;
-                            result.bestWidth = bboxScoring ? rectWidth : 0;
-                            result.bestX = sx;
-                            result.bestY = sy;
-                            result.valid = true;
-                            if (!localMinX.has_value() || sx < *localMinX) {
-                                localMinX = sx;
-                            }
-                            if (!localMinY.has_value() || sy < *localMinY) {
-                                localMinY = sy;
-                            }
+                    if (useContact) {
+                        contactCands.push_back({sx, sy, area, rectWidth});
+                        return;
+                    }
+
+                    if (!localMinArea.has_value() ||
+                        area < *localMinArea ||
+                        (GeometryUtil::_almostEqual(*localMinArea, area) && (!localMinX.has_value() || sx < *localMinX)) ||
+                        (GeometryUtil::_almostEqual(*localMinArea, area) && localMinX.has_value() && GeometryUtil::_almostEqual(sx, *localMinX) && sy < localMinY)) {
+                        localMinArea = area;
+                        result.bestArea = area;
+                        result.bestWidth = bboxScoring ? rectWidth : 0;
+                        result.bestX = sx;
+                        result.bestY = sy;
+                        result.valid = true;
+                        if (!localMinX.has_value() || sx < *localMinX) {
+                            localMinX = sx;
+                        }
+                        if (!localMinY.has_value() || sy < *localMinY) {
+                            localMinY = sy;
+                        }
+                    }
+                };
+
+                // Keep vertices first so the contact evaluation budget still covers them.
+                const double refX = (*candPart)[0].x, refY = (*candPart)[0].y;
+                for (const auto& nf : localFinalNfpList)
+                    for (int k = 0; k < nf.length(); ++k)
+                        scorePosition(nf[k].x - refX, nf[k].y - refY);
+
+                if (useContact) {
+                    for (const auto& nf : localFinalNfpList) {
+                        for (int k = 0; k < nf.length(); ++k) {
+                            const auto& next = nf[(k + 1) % nf.length()];
+                            visitNfpAlignments(nf[k].x - refX, nf[k].y - refY,
+                                next.x - refX, next.y - refY,
+                                abMinX - partbounds.x, abMaxX - partbounds.x - partbounds.width,
+                                abMinY - partbounds.y, abMaxY - partbounds.y - partbounds.height,
+                                scorePosition);
                         }
                     }
                 }
@@ -1708,12 +1834,23 @@ SheetPlacement NfpWorker::placeParts(std::vector<std::shared_ptr<NFP>> sheets, s
                 }
             }
 
+            PackingPick bestPacking;
             // Pick global best from candidate results
             int winnerCi = -1;
             for (int ci = 0; ci < numCands; ci++) {
                 auto& r = candResults[ci];
                 if (!r.valid) continue;
 
+                if (special) {
+                    if (r.pick.beats(bestPacking)) {
+                        bestPacking = r.pick;
+                        position = r.position;
+                        hasPosition = true;
+                        winnerPart = r.part;
+                        winnerCi = ci;
+                    }
+                    continue;
+                }
                 if (!minarea.has_value() ||
                     r.bestArea < *minarea ||
                     (GeometryUtil::_almostEqual(*minarea, r.bestArea) && (!minx.has_value() || r.bestX < *minx)) ||
@@ -1794,6 +1931,11 @@ SheetPlacement NfpWorker::placeParts(std::vector<std::shared_ptr<NFP>> sheets, s
                     }
                 }
 
+                if (special) {
+                    if (config.placementType == PlacementTypeEnum::minimumWaste)
+                        packingCost = bestPacking.cost;
+                    else packingCost += bestPacking.cost;
+                }
                 part = winnerPart;
                 parts[i] = winnerPart;
                 placed.push_back(part);
@@ -1827,7 +1969,12 @@ SheetPlacement NfpWorker::placeParts(std::vector<std::shared_ptr<NFP>> sheets, s
             }
         }
 
-        if (!minwidth.has_value()) {
+        if (special && !placed.empty()) {
+            // Keep sheet count dominant while ranking GA layouts by the chosen objective.
+            const double cost = config.placementType == PlacementTypeEnum::customGravity
+                ? packingCost / placed.size() : packingCost;
+            fitness += 0.1 * sheetarea * std::atan(cost);
+        } else if (!minwidth.has_value()) {
             // no placement
         } else {
             // canonical C#: only minwidth/sheetarea (minarea is the local position-selection metric)

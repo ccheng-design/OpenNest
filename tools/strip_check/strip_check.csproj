@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+<PropertyGroup><TargetFramework>net11.0</TargetFramework><OutputType>Exe</OutputType></PropertyGroup>
+<ItemGroup><Compile Include="../../src/opennest_2/nest_lib/Rhino_Implementation/StripPacking.cs"/><Compile Include="../../src/opennest_2/nest_rhino_lib/polygon_offset.cs"/><Compile Include="../../src/opennest_2/nest_rhino_lib/Text/Util/Clipper.cs"/><Compile Include="../../src/opennest_2/grasshopper/nest_options_model.cs"/><Compile Include="../../src/opennest_2/grasshopper/nest_options_catalog.cs"/><Compile Include="../../src/opennest_2/nest_lib/Rhino_Implementation/RectangularPacking.cs"/><Compile Include="../../src/opennest_2/nest_lib/NfpNestWrapper/NfpNestWrapper.cs"/><None Include="../../src/opennest_cpp/build/Release/nfp_nest.dll" Link="nfp_nest.dll" CopyToOutputDirectory="PreserveNewest"/></ItemGroup>
+</Project>
+
+

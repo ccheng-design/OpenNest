@@ -230,7 +230,7 @@ void NestingEngine::launchWorkers(const std::vector<NestItem>& parts) {
         }
 
         // Sort by area descending
-        std::sort(adam.begin(), adam.end(), [](const std::shared_ptr<NFP>& a, const std::shared_ptr<NFP>& b) {
+        if (!config.preserveOrder) std::sort(adam.begin(), adam.end(), [](const std::shared_ptr<NFP>& a, const std::shared_ptr<NFP>& b) {
             return std::fabs(GeometryUtil::polygonArea(*a)) > std::fabs(GeometryUtil::polygonArea(*b));
         });
 
@@ -324,7 +324,7 @@ void NestingEngine::launchWorkersParallel(const std::vector<NestItem>& parts) {
                 }
             }
         }
-        std::sort(adam.begin(), adam.end(), [](const std::shared_ptr<NFP>& a, const std::shared_ptr<NFP>& b) {
+        if (!config.preserveOrder) std::sort(adam.begin(), adam.end(), [](const std::shared_ptr<NFP>& a, const std::shared_ptr<NFP>& b) {
             return std::fabs(GeometryUtil::polygonArea(*a)) > std::fabs(GeometryUtil::polygonArea(*b));
         });
         ga = std::make_unique<GeneticAlgorithm>(adam, config);

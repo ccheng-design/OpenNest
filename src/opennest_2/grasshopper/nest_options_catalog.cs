@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 
 namespace opennest_2
 {
@@ -21,7 +22,7 @@ namespace opennest_2
         public static List<NestOption> OpenNest2() => new List<NestOption>
         {
             NestOption.Number("num_of_rotations", "Rotations", 4, 1, 3600, 0, "Orientations each part may try (360/n). Default 4 = faster; raise it (e.g. 8) for tighter packing."),
-            NestOption.Choice("placement_type", "Packing", new[] { "Box", "Gravity", "Squeeze", "Bottom Left" }, new[] { "0", "1", "2", "3" }, 1, "Placement strategy. Bottom Left = pack each part into the lowest-then-leftmost feasible spot."),
+            NestOption.Choice("placement_type", "Packing", new[] { "Box", "Gravity", "Squeeze", "Bottom Left", "Custom Gravity", "Common Edge", "Minimum Waste", "Strip Packing", "Jostle", "Guillotine", "Shelf" }, new[] { "0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10" }, 1, "Custom Gravity pulls part centers toward the Gravity Point (default sheet center). Common Edge favors shared outline length. Minimum Waste preserves a large full-length offcut strip on rectangular stock. Strip Packing tries rows and columns without rotation on identical rectangular sheets. Requires near-rectangular parts and no holes. Jostle shifts parts to recover gaps. Guillotine splits stock with straight cuts. Shelf fills horizontal rows. These three use bounding boxes, identical rectangular sheets without holes, and quarter turns when permitted."),
             NestOption.Number("seed", "Seed", 30, 0, 100000, 0, "Random seed (same seed = same result)."),
             NestOption.Number("mutation", "Mutation", 10, 0, 100, 0, "GA mutation rate."),
             NestOption.Number("population", "Population", 10, 1, 100000, 0, "GA population size."),
@@ -30,6 +31,59 @@ namespace opennest_2
             NestOption.Choice("batch", "Batch", new[] { "Off", "On" }, new[] { "0", "1" }, 1, "Keep related parts together for sorting. ON (default): each Geometry data-tree BRANCH is a batch, nested into its own tight block and placed ONE BATCH PER SHEET (branch 0 -> sheet 0, branch 1 -> sheet 1, ...; more branches than sheets wrap round-robin onto the sheets). Shape the tree upstream (e.g. Partition List) to control the grouping. Wire a flat list (one branch) -> one combined nest. OFF: nest everything combined onto the fewest sheets (densest)."),
             NestOption.Text("font", "Sheet Font", "MecSoft_Font-1 1", "Sheet-number label: font name + text size."),
         };
+
+        // GH1 trial. Keep placement IDs and the original wired input order stable.
+        public static List<NestOption> TrialOptions(bool wired = false)
+        {
+            var rows = OpenNest2();
+            int pos = rows.FindIndex(o => o.Key == "placement_type");
+            var old = rows[pos];
+            rows[pos] = NestOption.Choice("placement_type", "Placement", old.ChoiceLabels.ToArray(),
+                old.ChoiceTokens.ToArray(), 1, "NFP supports Box through Minimum Waste. MaxRects supports Box, Gravity, Bottom Left and Minimum Waste. Bounding Box supports Strip Packing through Shelf.");
+            var engine = NestOption.Choice("nesting_engine", "Engine",
+                new[] { "Auto", "NFP / Minkowski", "MaxRects", "Bounding Box" },
+                new[] { "0", "1", "2", "3" }, 0,
+                "Auto keeps the original engine for each placement. NFP uses actual outlines. MaxRects and Bounding Box reserve rectangular part footprints.");
+            var tighten = NestOption.Choice("tightening", "Tightening",
+                new[] { "None", "Jostle", "Directional Compaction", "NFP Compaction", "Automatic Best Fit" },
+                new[] { "0", "1", "2", "3", "4" }, 0,
+                "Jostle and Directional move parts within each rectangular sheet. Automatic Best Fit compares both against the original. NFP Compaction uses polygon contacts with Box, Gravity or Squeeze. Use None to preserve guillotine cuts or shelf rows.");
+            rows.Insert(wired ? rows.Count : pos, engine);
+            rows.Insert(wired ? rows.Count : pos+2, tighten);
+            return rows;
+        }
+
+        // Filter menu rows without renumbering the persisted selection or wired token.
+        internal static bool ShowChoice(IReadOnlyList<NestOption> rows, string key, int index)
+        {
+            if (key != "placement_type" && key != "tightening") return true;
+            var engine = rows.FirstOrDefault(o => o.Key == "nesting_engine");
+            if (engine == null) return true;
+            // A new placement can invalidate tightening. Do not hide it for that reason.
+            int placement = key == "placement_type" ? index : rows.First(o => o.Key == "placement_type").SelectedIndex;
+            int tightening = key == "tightening" ? index : 0;
+            return nest_lib.RectangularPacking.Incompatible(engine.SelectedIndex, placement, tightening) == null;
+        }
+
+        internal static void SyncPacking(IReadOnlyList<NestOption> rows, ISet<string> wired = null)
+        {
+            var engine = rows.FirstOrDefault(o => o.Key == "nesting_engine");
+            if (engine == null) return;
+            var placement = rows.First(o => o.Key == "placement_type");
+            var tightening = rows.First(o => o.Key == "tightening");
+            if (engine.SelectedIndex < 0 || engine.SelectedIndex >= engine.ChoiceLabels.Count)
+                engine.SelectedIndex = 0;
+            // Explicit incompatible wired values must reach the solver validation
+            // instead of silently substituting a different packing method.
+            if (!ShowChoice(rows, placement.Key, placement.SelectedIndex))
+            {
+                if (wired != null && wired.Contains(placement.Key)) return;
+                placement.SelectedIndex = engine.SelectedIndex == 3 ? 7 : 1;
+            }
+            if (!ShowChoice(rows, tightening.Key, tightening.SelectedIndex) &&
+                (wired == null || !wired.Contains(tightening.Key)))
+                tightening.SelectedIndex = 0;
+        }
 
         // OpenNestCollision (physics / penetration-depth solver, nest_physics.dll). ORDER IS LOAD-BEARING:
         // NpRun.Flatten maps the first numeric rows to GetP(0..2) by index (rotations, seed, starts);

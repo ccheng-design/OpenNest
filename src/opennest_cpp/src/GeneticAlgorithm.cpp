@@ -55,7 +55,7 @@ PopulationItem GeneticAlgorithm::mutate(const PopulationItem& p) {
     for (size_t i = 0; i < clone.placements.size(); i++) {
         if (r.NextDouble() < rate) {
             size_t j = i + 1;
-            if (j < clone.placements.size())
+            if (!Config.preserveOrder && j < clone.placements.size())
                 std::swap(clone.placements[i], clone.placements[j]);
         }
         if (r.NextDouble() < rate) {

@@ -7,7 +7,7 @@ namespace NfpNest
     [StructLayout(LayoutKind.Sequential)]
     public struct NfpParams
     {
-        public int    placementType;   // 0=box, 1=gravity, 2=squeeze
+        public int    placementType;   // 0=box, 1=gravity, 2=squeeze, 3=bottom left, 4=custom gravity, 5=common edge, 6=minimum waste
         public int    rotations;
         public int    mutationRate;
         public int    populationSize;
@@ -52,6 +52,10 @@ namespace NfpNest
         // Bare name -> resolves to nfp_nest.dll on Windows and nfp_nest.dylib on macOS.
         private const string LIBRARY_NAME = "nfp_nest";
 
+        // NESTING ORDER | Ask the native library for its fixed-order mode.
+        [DllImport(LIBRARY_NAME, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int nfp_ordered_mode();
+
         // Returns the number of placed instances (>=0), or negative on error. Output buffers are
         // caller-allocated, length = instance_count = sum(part_quantities), emitted in expansion order
         // (part0 x q0, part1 x q1, ...). out_n_sheets / out_fitness are single values.
@@ -79,6 +83,32 @@ namespace NfpNest
             int[]        out_part_index,
             out int      out_n_sheets,
             out double   out_fitness);
+
+        [DllImport(LIBRARY_NAME, CallingConvention = CallingConvention.Cdecl)]
+        public static extern int nfp_nest_at(
+            int          part_count,
+            int[]        part_vertex_counts,
+            double[]     part_xy,
+            int[]        part_quantities,
+            int[]        part_rotations,   // [part_count] per-part rotation-count override (0 = global; 1 = fixed; null ok)
+            int[]        part_hole_counts,
+            int[]        part_hole_vertex_counts,
+            double[]     part_hole_xy,
+            int          sheet_count,
+            int[]        sheet_vertex_counts,
+            double[]     sheet_xy,
+            int[]        sheet_hole_counts,
+            int[]        sheet_hole_vertex_counts,
+            double[]     sheet_hole_xy,
+            ref NfpParams parameters,
+            double[]     out_tx,
+            double[]     out_ty,
+            double[]     out_angle,
+            int[]        out_sheet_id,
+            int[]        out_part_index,
+            out int      out_n_sheets,
+            out double   out_fitness,
+            int hasTarget, double targetX, double targetY);
 
         // Row-major grid layout (NO nesting; compas_nest pack() semantics): array mode wraps every
         // `columns` items, distance mode (max_width > 0) wraps when the next part would exceed

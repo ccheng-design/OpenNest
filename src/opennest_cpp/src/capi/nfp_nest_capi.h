@@ -20,7 +20,7 @@
 // Blittable parameter block. Mirrors SvgNestConfig + run-control. Natural
 // alignment (x64) matches C# [StructLayout(LayoutKind.Sequential)].
 typedef struct NfpParams {
-    int    placementType;   // 0=box, 1=gravity, 2=squeeze
+    int    placementType;   // 0=box, 1=gravity, 2=squeeze, 3=bottom left, 4=custom gravity, 5=common edge, 6=minimum waste
     int    rotations;       // discrete rotation count (e.g. 4)
     int    mutationRate;    // GA mutation rate (applied as 0.01*rate)
     int    populationSize;  // GA pool size (one generation = this many candidates)
@@ -35,7 +35,7 @@ typedef struct NfpParams {
     int    clipByHull;      // bool
     int    clipByRects;     // bool
     int    simplify;        // bool: convex-hull simplify
-    int    mode;            // 0=faithful (parity, single-thread), 1=default, 2=turbo (multi-seed)
+    int    mode;            // 0=faithful (parity, single-thread), 1=default, 2=turbo (multi-seed), 3=fixed input order
     int    generations;     // GA generations (== component "Iterations")
     int    numSeeds;        // turbo: parallel independent seeds
     int    useParallel;     // bool: parallel NFP / population evaluation
@@ -70,6 +70,7 @@ typedef struct NfpParams {
 // ("instance count"), emitted in expansion order (part0 x q0, part1 x q1, ...).
 // out_n_sheets / out_fitness are single values. Returns the number of placed
 // instances (>=0), or a negative error code.
+NFP_API int nfp_ordered_mode(void);
 NFP_API int nfp_nest(
     int           part_count,
     const int*    part_vertex_counts,        // [part_count]
@@ -95,7 +96,36 @@ NFP_API int nfp_nest(
     int*          out_sheet_id,              // [instance_count] (-1 = unplaced)
     int*          out_part_index,            // [instance_count] source part index
     int*          out_n_sheets,             // single
-    double*       out_fitness);             // single
+    double*       out_fitness);
+
+// Optional sheet-local gravity target. Original nfp_nest remains ABI compatible.
+NFP_API int nfp_nest_at(
+    int           part_count,
+    const int*    part_vertex_counts,        // [part_count]
+    const double* part_xy,                   // [sum(part_vertex_counts)*2]
+    const int*    part_quantities,           // [part_count] (>=1 each)
+    const int*    part_rotations,            // [part_count] per-part rotation-count override:
+                                             //   0 = use params->rotations (default), N>0 = this part
+                                             //   may only use N discrete orientations (360/N step;
+                                             //   1 = fixed at 0°). NULL = no overrides.
+    const int*    part_hole_counts,          // [part_count]
+    const int*    part_hole_vertex_counts,   // [sum(part_hole_counts)]
+    const double* part_hole_xy,              // [sum(part_hole_vertex_counts)*2]
+    int           sheet_count,
+    const int*    sheet_vertex_counts,       // [sheet_count]
+    const double* sheet_xy,                  // [sum(sheet_vertex_counts)*2]
+    const int*    sheet_hole_counts,         // [sheet_count]
+    const int*    sheet_hole_vertex_counts,  // [sum(sheet_hole_counts)]
+    const double* sheet_hole_xy,             // [sum(sheet_hole_vertex_counts)*2]
+    const NfpParams* params,
+    double*       out_tx,                     // [instance_count]
+    double*       out_ty,                     // [instance_count]
+    double*       out_angle,                  // [instance_count] degrees
+    int*          out_sheet_id,              // [instance_count] (-1 = unplaced)
+    int*          out_part_index,            // [instance_count] source part index
+    int*          out_n_sheets,             // single
+    double*       out_fitness,
+            int hasTarget, double targetX, double targetY);             // single
 
 // Row-major grid layout (NO nesting; the compas_nest `pack()` semantics). Parts are
 // expanded by quantity and placed left-to-right; each cell advances by the part's own
