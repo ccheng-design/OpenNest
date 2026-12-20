@@ -23,7 +23,7 @@ namespace opennest_2
     {
         protected override System.Drawing.Bitmap Icon => Properties.Resources.opennest;
 
-        public override Guid ComponentGuid => new Guid("30400898-3A5A-434F-A703-864B9309D79E");
+        public override Guid ComponentGuid => new Guid("527dee37-caf6-40eb-9abc-c3575b7267ac");
 
         public override GH_Exposure Exposure { get { return GH_Exposure.primary; } }
 
@@ -112,9 +112,9 @@ namespace opennest_2
         private bool run = false;
 
         public component_nest1()
-              : base("OpenNest1", "OpenNest1",
+              : base("OpenNest_IA Classic", "IA Classic",
                 "Nests RAW curves/surfaces onto sheets with the no-fit-polygon solver (no Geometry component, no attributes). Runs on a background thread with a live preview, so Rhino stays responsive. Run = TRUE solves and re-solves on input change; Reset clears. Supports multi-start Tries.",
-                "Params", "OpenNest2")
+                "OpenNest_IA", "Nesting")
         {
             _timer = new System.Timers.Timer(120) { AutoReset = false };   // ~8 fps; re-armed in OnTick
             _timer.Elapsed += OnTick;
@@ -124,7 +124,7 @@ namespace opennest_2
         protected override void RegisterInputParams(GH_Component.GH_InputParamManager pManager)
         {
             pManager.AddGeometryParameter("Sheets", "Sheets", "Sheets — closed planar surfaces (outer + holes) or closed curves. A single sheet is auto-copied so parts can overflow onto more.", GH_ParamAccess.tree);
-            pManager.AddGeometryParameter("Geo", "Geo", "Parts to nest — closed curves or planar surfaces. Multiple data-tree branches are combined into one nest (for clustered batch nesting — one branch per sheet — use OpenNest2 or OpenNestCollision, which have a Batch option).", GH_ParamAccess.tree);
+            pManager.AddGeometryParameter("Geo", "Geo", "Parts to nest — closed curves or planar surfaces. Multiple data-tree branches are combined into one nest (for clustered batch nesting — one branch per sheet — use OpenNest_IA or OpenNest_IA Collision, which have a Batch option).", GH_ParamAccess.tree);
             pManager.AddNumberParameter("Spacing", "Spacing", "Gap to keep between placed parts AND from the sheet edge.\nApplied as a nesting offset directly to the parts and sheets (this component takes raw polylines, not nest_geo/nest_sheets), so it stands in for the Geometry/Sheets Offset inputs. The ORIGINAL geometry is still what gets output.", GH_ParamAccess.item, 1);
             pManager.AddIntegerParameter("Placement", "Placement", "Placement strategy index (0 Box, 1 Gravity, 2 Squeeze, 3 Bottom-Left).", GH_ParamAccess.item, 1);
             pManager.AddNumberParameter("Tolerance", "Tolerance", "Curve simplification tolerance.", GH_ParamAccess.item, 0.1);

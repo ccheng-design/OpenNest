@@ -209,8 +209,10 @@ namespace nest_lib
 
         internal static string Incompatible(int engine, int placement, int tightening)
         {
-            if (engine < 0 || engine > 3 || placement < 0 || placement > 10 || tightening < 0 || tightening > 4)
+            if (engine < 0 || engine > 3 || placement < 0 || placement > 11 || tightening < 0 || tightening > 4)
                 return "Invalid engine, placement or tightening selection.";
+            if (placement == 11 && engine != 0)
+                return "Choose Auto for Hybrid Strip Packing. It combines rectangular strips with polygon nesting.";
             if (engine == 1 && placement > 6)
                 return "NFP uses Box through Minimum Waste. Choose Auto for Strip Packing, Jostle, Guillotine or Shelf.";
             if (engine == 2 && placement != 0 && placement != 1 && placement != 3 && placement != 6)

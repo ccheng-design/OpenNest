@@ -45,7 +45,7 @@ namespace opennest_2
         public geo_rhino_component()
           : base("Geometry (Rhino)", "Geometry Rhino",
              "Builds nesting parts from referenced Rhino objects, separating outlines from attributes (text, curves) and sorting them automatically.",
-             "Params", "OpenNest2")
+             "OpenNest_IA", "Inputs")
         {
         }
        
@@ -231,7 +231,7 @@ namespace opennest_2
         protected override System.Drawing.Bitmap Icon => Properties.Resources.nest_rhino_geo;
 
 
-        public override Guid ComponentGuid => new Guid("D5A8325A-5BF3-45A2-8C32-1A54A5D1A10E");
+        public override Guid ComponentGuid => new Guid("87276d4c-c858-4846-9f5e-9cfbc77eb48d");
 
         //////////////////////////////////////////////////////////////////////////////////////////ZoomableComponent
 

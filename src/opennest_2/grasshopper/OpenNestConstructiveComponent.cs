@@ -14,11 +14,11 @@ namespace opennest_2
     // Separate component: existing engines, defaults and component IDs are untouched.
     public sealed class OpenNestConstructiveComponent : GH_Component
     {
-        public OpenNestConstructiveComponent() : base("OpenNest Constructive", "Constructive",
+        public OpenNestConstructiveComponent() : base("OpenNest_IA Constructive", "IA Constructive",
             "Independent polygon constructive search. Uses pre-offset OpenNest Geometry and Sheets; identical rectangular stock only. " +
             "Allowed angles are explicit degrees; mirroring is opt-in. Run on a rising edge; switch off or ESC to cancel. " +
-            "A deadline can return a partial layout. No equivalence to a commercial solver is claimed.", "Params", "OpenNest2") { }
-        public override Guid ComponentGuid => new Guid("7B25F695-9C08-4F48-8B9C-872A720628D1");
+            "A deadline can return a partial layout. No equivalence to a commercial solver is claimed.", "OpenNest_IA", "Nesting") { }
+        public override Guid ComponentGuid => new Guid("05421825-bf33-4bb7-a11a-4324574e5c89");
         protected override System.Drawing.Bitmap Icon => Properties.Resources.opennest;
         Task<Native.Result> _task;
         CancellationTokenSource _cancel;

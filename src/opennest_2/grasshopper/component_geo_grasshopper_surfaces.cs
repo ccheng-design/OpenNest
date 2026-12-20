@@ -46,7 +46,7 @@ namespace opennest_2
         public component_geo_grasshopper_surfaces()
           : base("Geometry (Surfaces)", "Geometry Srf",
             "Builds nesting parts from planar surfaces instead of curves; holes are read from the surface boundaries.",
-             "Params", "OpenNest2")
+             "OpenNest_IA", "Inputs")
         {
         }
 
@@ -306,7 +306,7 @@ namespace opennest_2
 
         protected override System.Drawing.Bitmap Icon => Properties.Resources.element_surface;
 
-        public override Guid ComponentGuid => new Guid("D5A5685A-5BF3-45A2-1C32-1A54A0D1A10E");
+        public override Guid ComponentGuid => new Guid("dbe59ec8-7943-40b0-aee7-665393bceb1a");
 
         //////////////////////////////////////////////////////////////////////////////////////////ZoomableComponent
 

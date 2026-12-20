@@ -16,7 +16,7 @@ namespace opennest_2
         public PCA()
           : base("Principal Component Analysis", "PCA",
               "Oriented bounding box aligned to the part's edges: a minimum-area rectangle for flat (planar) point sets, a minimum-volume box for solids. Returns the aligned plane, the box, and its 8 corner points.",
-          "Params", "OpenNest2")
+          "OpenNest_IA", "Geometry")
         {
         }
 
@@ -308,7 +308,7 @@ namespace opennest_2
         /// </summary>
         public override Guid ComponentGuid
         {
-            get { return new Guid("170bf094-b8b4-45fa-abb2-8111117c7e6d"); }
+            get { return new Guid("40087806-27af-4512-b89e-6a41e5f77da2"); }
         }
     }
 

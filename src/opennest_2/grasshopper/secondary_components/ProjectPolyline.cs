@@ -15,7 +15,7 @@ namespace opennest_2
         public Project()
           : base("Project to Plane", "Project",
               "Projects a polyline onto its best-fit plane and returns that plane.",
-              "Params", "OpenNest2") {
+              "OpenNest_IA", "Geometry") {
         }
         public override GH_Exposure Exposure => GH_Exposure.octonary;
 
@@ -102,7 +102,7 @@ namespace opennest_2
 
 
         public override Guid ComponentGuid {
-            get { return new Guid("{3278ccf2-1258-1478-ae14-1b125e166bbd}"); }
+            get { return new Guid("{793e94da-50e4-44c7-a53f-d6ab5a3b1718}"); }
         }
 
 

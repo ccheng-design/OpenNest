@@ -12,7 +12,7 @@ namespace opennest_2
         public BinPacking()
           : base("Box Packing", "PackBox",
               "Packs 3D boxes into a container.",
-              "Params", "OpenNest2") {
+              "OpenNest_IA", "Packing") {
         }
         public override GH_Exposure Exposure => GH_Exposure.quinary;   // packing row, right after Sheets
 
@@ -224,7 +224,7 @@ namespace opennest_2
 
 
         public override Guid ComponentGuid {
-            get { return new Guid("9bcf7312-b1fb-4a6e-8b4e-5c213154771c"); }
+            get { return new Guid("7ee011ee-569d-4e8c-86ae-31bd5719e76d"); }
         }
     }
 }

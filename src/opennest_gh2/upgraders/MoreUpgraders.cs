@@ -9,7 +9,7 @@ namespace opennest_gh2.upgraders
 
     public sealed class OpenNest1Upgrader : IUpgradeGh1Component
     {
-        public Guid Grasshopper1Id => new Guid("30400898-3a5a-434f-a703-864b9309d79e");
+        public Guid Grasshopper1Id => new Guid("527dee37-caf6-40eb-9abc-c3575b7267ac");
         public IDocumentObject Upgrade(IGH_Component c)
         {
             var g = new OpenNest1Component();
@@ -24,7 +24,7 @@ namespace opennest_gh2.upgraders
 
     public sealed class MergeUpgrader : IUpgradeGh1Component
     {
-        public Guid Grasshopper1Id => new Guid("8eb83827-eb1d-457e-a45e-a29a241d314d");
+        public Guid Grasshopper1Id => new Guid("c2806c30-8c37-4bcd-ba56-8cddf3f4c388");
         public IDocumentObject Upgrade(IGH_Component c)
         {
             var g = new MergeComponent();
@@ -37,7 +37,7 @@ namespace opennest_gh2.upgraders
 
     public sealed class SheetsSurfacesUpgrader : IUpgradeGh1Component
     {
-        public Guid Grasshopper1Id => new Guid("11e19ce6-e1a3-47b1-9a91-ecc959d1dfca");
+        public Guid Grasshopper1Id => new Guid("cb050725-3ab2-4e9d-9210-13a8e8a256d1");
         public IDocumentObject Upgrade(IGH_Component c)
         {
             var g = new SheetsSurfacesComponent();
@@ -50,7 +50,7 @@ namespace opennest_gh2.upgraders
 
     public sealed class GeometrySurfacesUpgrader : IUpgradeGh1Component
     {
-        public Guid Grasshopper1Id => new Guid("d5a5685a-5bf3-45a2-1c32-1a54a0d1a10e");
+        public Guid Grasshopper1Id => new Guid("dbe59ec8-7943-40b0-aee7-665393bceb1a");
         public IDocumentObject Upgrade(IGH_Component c)
         {
             var g = new GeometrySurfacesComponent();
@@ -63,7 +63,7 @@ namespace opennest_gh2.upgraders
 
     public sealed class ProjectUpgrader : IUpgradeGh1Component
     {
-        public Guid Grasshopper1Id => new Guid("3278ccf2-1258-1478-ae14-1b125e166bbd");
+        public Guid Grasshopper1Id => new Guid("793e94da-50e4-44c7-a53f-d6ab5a3b1718");
         public IDocumentObject Upgrade(IGH_Component c)
         {
             var g = new ProjectComponent();

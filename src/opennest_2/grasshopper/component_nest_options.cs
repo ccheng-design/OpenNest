@@ -29,16 +29,16 @@ namespace opennest_2
         private int _solver = SOLVER_OPENNEST2;   // the solver whose option inputs are currently registered (never Auto)
 
         public component_nest_options()
-            : base("NestOptions", "NestOptions",
+            : base("OpenNest_IA Options", "IA Options",
                 "Builds the option strings for a nesting solver. Solver = -1 (Auto, default) follows the solver this is "
-                + "wired into; 0 (OpenNest2) / 1 (OpenNestCollision) forces it. The remaining inputs swap to that "
+                + "wired into; 0 (OpenNest_IA) / 1 (OpenNest_IA Collision) forces it. The remaining inputs swap to that "
                 + "solver's option set. Wire the output into the solver component's Options input.",
-                "Params", "OpenNest2")
+                "OpenNest_IA", "Nesting")
         { }
 
         public override GH_Exposure Exposure => GH_Exposure.primary;
         protected override System.Drawing.Bitmap Icon => Properties.Resources.nest_options;
-        public override Guid ComponentGuid => new Guid("9C4E1B27-6A8F-4D3B-8E52-71A0D2C5B9F4");
+        public override Guid ComponentGuid => new Guid("6d3d12ca-9fbb-4cf2-84b5-7393d2d36716");
 
         private static List<NestOption> OptionsFor(int solver)
             => solver == SOLVER_COLLISION ? NestOptionCatalog.Collision() : NestOptionCatalog.TrialOptions(true);
@@ -49,13 +49,13 @@ namespace opennest_2
             {
                 Name = "Solver", NickName = "Solver",
                 Description = "Which solver these options are for. -1 = Auto (follow the solver this output is wired into); "
-                            + "0 = OpenNest2 (NFP + genetic algorithm); 1 = OpenNestCollision (physics). "
+                            + "0 = OpenNest_IA (NFP + genetic algorithm); 1 = OpenNest_IA Collision (physics). "
                             + "Changing it swaps the inputs below to that solver's option set.",
                 Access = GH_ParamAccess.item, Optional = true,
             };
             solver.AddNamedValue("Auto (follow wired solver)", SOLVER_AUTO);
-            solver.AddNamedValue("OpenNest2 (NFP-GA)", SOLVER_OPENNEST2);
-            solver.AddNamedValue("OpenNestCollision (physics)", SOLVER_COLLISION);
+            solver.AddNamedValue("OpenNest_IA (NFP-GA)", SOLVER_OPENNEST2);
+            solver.AddNamedValue("OpenNest_IA Collision (physics)", SOLVER_COLLISION);
             solver.SetPersistentData(SOLVER_AUTO);
             pManager.AddParameter(solver);
             foreach (var p in BuildOptionInputs(_solver)) pManager.AddParameter(p);
@@ -212,9 +212,9 @@ namespace opennest_2
             else
             {
                 if (solverInput != SOLVER_AUTO)
-                    AddRuntimeMessage(GH_RuntimeMessageLevel.Warning, "Solver must be -1 (Auto), 0 (OpenNest2) or 1 (OpenNestCollision); using Auto.");
+                    AddRuntimeMessage(GH_RuntimeMessageLevel.Warning, "Solver must be -1 (Auto), 0 (OpenNest_IA) or 1 (OpenNest_IA Collision); using Auto.");
                 desired = DetectDownstreamSolver(out bool both);
-                if (both) AddRuntimeMessage(GH_RuntimeMessageLevel.Remark, "Auto: wired to both solvers; showing OpenNest2 options. Set Solver to 0 or 1 to choose.");
+                if (both) AddRuntimeMessage(GH_RuntimeMessageLevel.Remark, "Auto: wired to both solvers; showing OpenNest_IA options. Set Solver to 0 or 1 to choose.");
             }
 
             // The registered inputs belong to the OTHER solver: params can't be changed mid-solve, so swap
@@ -229,16 +229,48 @@ namespace opennest_2
 
             var opts = OptionsFor(_solver);
             int count = Math.Min(opts.Count, Params.Input.Count - 1);
-            var tokens = new List<string>(opts.Count);
+            // The engine input follows placement for saved wire compatibility.
+            // Read every value before filtering menus or emitting the option list.
+            var active = new List<NestOption>(count);
+            var wired = new HashSet<string>();
             for (int i = 0; i < count; i++)
             {
                 var o = opts[i];
                 if ((o.Key == "nesting_engine" || o.Key == "tightening") && Params.Input[i+1].VolatileDataCount == 0)
                     continue;
                 ReadOptionInput(DA, i + 1, o);
-                tokens.Add(o.EmitToken());
+                active.Add(o);
+                if (Params.Input[i+1].SourceCount > 0) wired.Add(o.Key);
             }
-            DA.SetDataList(0, tokens);
+            if (_solver == SOLVER_OPENNEST2)
+            {
+                int placement = opts.FindIndex(o => o.Key == "placement_type");
+                int previous = opts[placement].SelectedIndex;
+                NestOptionCatalog.SyncPacking(opts, wired);
+                if (previous != opts[placement].SelectedIndex)
+                    AddRuntimeMessage(GH_RuntimeMessageLevel.Remark,
+                        "Using " + opts[placement].ChoiceLabels[opts[placement].SelectedIndex] +
+                        " because this engine does not support the previous placement.");
+                for (int i = 0; i < count; i++)
+                {
+                    var row = opts[i];
+                    if (row.Key != "placement_type" && row.Key != "tightening") continue;
+                    if (!(Params.Input[i+1] is Param_Integer input)) continue;
+                    // Keep the parameter and its wires. Only rebuild the right-click choices.
+                    input.ClearNamedValues();
+                    var labels = new List<string>();
+                    for (int j = 0; j < row.ChoiceTokens.Count; j++)
+                    {
+                        if (!NestOptionCatalog.ShowChoice(opts, row.Key, j)) continue;
+                        int token = int.Parse(row.ChoiceTokens[j], CultureInfo.InvariantCulture);
+                        input.AddNamedValue(row.ChoiceLabels[j], token);
+                        labels.Add(token + " = " + row.ChoiceLabels[j]);
+                    }
+                    input.Description = labels.Count == 0 ? "Choose a compatible placement first."
+                        : "Available for the current settings. " + string.Join(", ", labels);
+                }
+            }
+            DA.SetDataList(0, active.ConvertAll(o => o.EmitToken()));
         }
 
         // Read input i into the option (unconnected inputs keep the catalog default via persistent data).

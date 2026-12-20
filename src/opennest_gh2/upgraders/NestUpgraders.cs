@@ -11,7 +11,7 @@ namespace opennest_gh2.upgraders
 
     public sealed class OpenNestCollisionUpgrader : IUpgradeGh1Component
     {
-        public Guid Grasshopper1Id => new Guid("b3d9f2a7-5c41-4e8a-9d6b-2a0f1c3e4d58");
+        public Guid Grasshopper1Id => new Guid("61b7283d-bffb-4895-af1d-6ad28ec6fc97");
         public IDocumentObject Upgrade(IGH_Component component)
         {
             var c = new OpenNestCollisionComponent();
@@ -36,7 +36,7 @@ namespace opennest_gh2.upgraders
 
     public sealed class OpenNest2Upgrader : IUpgradeGh1Component
     {
-        public Guid Grasshopper1Id => new Guid("55f51cca-4e86-4498-8fce-38abbe131c8c");
+        public Guid Grasshopper1Id => new Guid("961234a4-a678-4bc0-8ef2-a0f29241748c");
         public IDocumentObject Upgrade(IGH_Component component)
         {
             var c = new OpenNest2Component();
@@ -59,7 +59,7 @@ namespace opennest_gh2.upgraders
 
     public sealed class SheetsUpgrader : IUpgradeGh1Component
     {
-        public Guid Grasshopper1Id => new Guid("11e19ce6-e1a3-47b1-9a91-ecc987d1dfca");
+        public Guid Grasshopper1Id => new Guid("e13c8cb1-54bc-4556-913d-18d7ddeb0995");
         public IDocumentObject Upgrade(IGH_Component component)
         {
             var c = new SheetsComponent();
@@ -74,7 +74,7 @@ namespace opennest_gh2.upgraders
 
     public sealed class GeometryUpgrader : IUpgradeGh1Component
     {
-        public Guid Grasshopper1Id => new Guid("d5a8325a-5bf3-45a2-1c32-1a54a0d1a10e");
+        public Guid Grasshopper1Id => new Guid("d44a5d5e-9042-400e-9972-bb179c44973c");
         public IDocumentObject Upgrade(IGH_Component component)
         {
             var c = new GeometryComponent();

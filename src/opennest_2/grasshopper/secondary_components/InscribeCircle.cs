@@ -12,7 +12,7 @@ namespace opennest_2 {
         public InscribeCircleInPolygon()
           : base("Inscribed Circle", "InscribeCircle",
               "Finds the largest circle that fits inside each closed polyline.",
-          "Params", "OpenNest2") {
+          "OpenNest_IA", "Geometry") {
         }
 
         protected override void RegisterInputParams(GH_Component.GH_InputParamManager pManager) {
@@ -51,7 +51,7 @@ namespace opennest_2 {
         /// Gets the unique ID for this component. Do not change this ID after release.
         /// </summary>
         public override Guid ComponentGuid {
-            get { return new Guid("170bf094-b8b4-45fa-abb2-8799117c7e6d"); }
+            get { return new Guid("7da584fe-da13-4ec3-8657-aba92c6f54da"); }
         }
     }
 

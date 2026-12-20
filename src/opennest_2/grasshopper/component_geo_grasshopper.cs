@@ -13,7 +13,7 @@ namespace opennest_2
         public component_geo_grasshopper()
           : base("Geometry", "Geometry",
             "Prepares parts for nesting: separates outlines (with holes) from attached attributes; optional simplify, convex hull and copies.",
-             "Params", "OpenNest2")
+             "OpenNest_IA", "Inputs")
         {
         }
 
@@ -348,7 +348,7 @@ namespace opennest_2
 
         protected override System.Drawing.Bitmap Icon => Properties.Resources.element;
 
-        public override Guid ComponentGuid => new Guid("D5A8325A-5BF3-45A2-1C32-1A54A0D1A10E");
+        public override Guid ComponentGuid => new Guid("d44a5d5e-9042-400e-9972-bb179c44973c");
 
         //////////////////////////////////////////////////////////////////////////////////////////ZoomableComponent
 

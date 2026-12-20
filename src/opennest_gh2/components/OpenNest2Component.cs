@@ -15,7 +15,7 @@ namespace opennest_gh2.components
 {
     // GH2 port of the GH1 "OpenNest2" component (NFP + genetic algorithm, nfp_nest.dll via nest_lib.rhino_example).
     // Same inputs (Sheets, Geometry, Iterations) and the nine embedded options drawn by NestAttributes.
-    [IoId("55f51cca-4e86-4498-8fce-38abbe131c8c")]
+    [IoId("961234a4-a678-4bc0-8ef2-a0f29241748c")]
     public class OpenNest2Component : NestComponentBase
     {
         private readonly List<NestOption> _options = BuildOptions();
@@ -27,7 +27,7 @@ namespace opennest_gh2.components
         private volatile nest_lib.rhino_example _activeNest;
 
         public OpenNest2Component()
-            : base(new Nomen("OpenNest2", "NFP + genetic algorithm nesting (nfp_nest).", "OpenNest", "Nest")) { }
+            : base(new Nomen("OpenNest_IA", "NFP + genetic algorithm nesting (nfp_nest).", "OpenNest_IA", "Nest")) { }
 
         public OpenNest2Component(IReader reader) : base(reader) { }
 

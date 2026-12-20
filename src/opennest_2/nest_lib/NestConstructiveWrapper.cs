@@ -7,7 +7,7 @@ namespace NestConstructive
     // Independent versioned C API; never forwards to another nesting engine.
     public static class Native
     {
-        const string Dll = "nest_constructive";
+        const string Dll = "nest_constructive_ia";
         static readonly object Gate = new object();
         [StructLayout(LayoutKind.Sequential)]
         public struct Parameters

@@ -33,7 +33,7 @@ namespace opennest_gh2
             }
             W("rhino root = " + (root ?? "<null>"));
 
-            // This plug-in's own folder (the package / Components folder) holds opennest_2.gha + the native
+            // This plug-in's own folder (the package / Components folder) holds OpenNest_IA.gha + the native
             // DLLs; Rhino's folders hold the host assemblies (Eto, Grasshopper2, GrasshopperIO, RhinoCommon).
             string self = null;
             try { self = Path.GetDirectoryName(typeof(Gh2AssemblyResolver).Assembly.Location); } catch { }
@@ -81,7 +81,7 @@ namespace opennest_gh2
         }
     }
 
-    [Guid("c1d2e3f4-5a6b-4c7d-8e9f-0a1b2c3d4e5f")]
+    [Guid("a9a6ad4c-9676-41ba-a3d5-83e12081523d")]
     public sealed class OpenNestGh2RhinoPlugin : PlugIn
     {
         public OpenNestGh2RhinoPlugin()

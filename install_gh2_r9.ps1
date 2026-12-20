@@ -30,24 +30,19 @@ $comp = Get-ChildItem "$env:ProgramFiles" -Directory -Filter "Rhino 9*" -ErrorAc
     Where-Object { Test-Path $_ } | Select-Object -First 1
 if (-not $comp) { throw "Rhino 9 Grasshopper 2 net8 Components folder not found under Program Files." }
 
-$dst = Join-Path $comp "OpenNest"
+$dst = Join-Path $comp "OpenNest_IA"
 New-Item -ItemType Directory -Force $dst | Out-Null
 
-# Remove the Yak package if present, so Rhino's plug-in manager no longer scans it (that's the popup).
-$yak = Get-ChildItem "$env:ProgramFiles" -Directory -Filter "Rhino 9*" -ErrorAction SilentlyContinue |
-    ForEach-Object { Join-Path $_.FullName "System\yak.exe" } | Where-Object { Test-Path $_ } | Select-Object -First 1
-if ($yak) { try { & $yak uninstall opennest_gh2 2>&1 | Out-Null; Write-Host "Removed any Yak OpenNest_GH2 package." } catch {} }
-
 # Copy the GH2 plug-in + the GH1 payload it loads + the native engines into the Components subfolder.
-foreach ($f in "opennest_gh2.rhp","opennest_gh2.deps.json","opennest_gh2.runtimeconfig.json") {
+foreach ($f in "OpenNest_IA_GH2.rhp","OpenNest_IA_GH2.deps.json","OpenNest_IA_GH2.runtimeconfig.json") {
     $p = Join-Path $gh2 $f; if (Test-Path $p) { Copy-Item $p $dst -Force }
 }
-foreach ($f in "opennest_2.gha","nest_physics.dll","nfp_nest.dll") {
+foreach ($f in "OpenNest_IA.gha","nest_physics_ia.dll","nfp_nest_ia.dll") {
     $p = Join-Path $gh1 $f; if (Test-Path $p) { Copy-Item $p $dst -Force }
 }
 
 Write-Host ""
-Write-Host "Installed OpenNest (Grasshopper 2) to:"
+Write-Host "Installed OpenNest_IA (Grasshopper 2) to:"
 Write-Host "  $dst"
 Get-ChildItem $dst | Select-Object Name | Format-Table -AutoSize
 Write-Host "Restart Rhino 9 and open Grasshopper 2 - no plug-in popup."

@@ -14,10 +14,10 @@ namespace opennest_gh2.components
 {
     // Geometry (Rhino): build nesting parts from referenced Rhino objects (GH1 D5A8325A-...-8C32-1A54A5D1A10E).
     // Reads the active document -> UiSingleThreaded.
-    [IoId("d5a8325a-5bf3-45a2-8c32-1a54a5d1a10e")]
+    [IoId("87276d4c-c858-4846-9f5e-9cfbc77eb48d")]
     public class GeometryRhinoComponent : Component
     {
-        public GeometryRhinoComponent() : base(new Nomen("Geometry (Rhino)", "Nesting parts from referenced Rhino objects.", "OpenNest", "Input"))
+        public GeometryRhinoComponent() : base(new Nomen("Geometry (Rhino)", "Nesting parts from referenced Rhino objects.", "OpenNest_IA", "Input"))
         { Threading = ThreadingState.UiSingleThreaded; }
         public GeometryRhinoComponent(IReader reader) : base(reader) { }
         protected override Grasshopper2.UI.Icon.IIcon IconInternal => icons.SvgVectorIcon.Load("nest_rhino_geo.svg");
@@ -88,10 +88,10 @@ namespace opennest_gh2.components
 
     // Simplify: reduce a closed curve's vertex count with a containment guarantee (GH1 7B1E2C44-...).
     // Mutates SvgNest.Config (process-global) + may read the doc tolerance -> UiSingleThreaded.
-    [IoId("7b1e2c44-9a3d-4e57-b6c1-0e9f2a8d4c31")]
+    [IoId("85bad845-a34d-4019-b2a6-fd375511776a")]
     public class SimplifyComponent : Component
     {
-        public SimplifyComponent() : base(new Nomen("Simplify", "Reduce vertex count, auto-offset so the original stays inside.", "OpenNest", "Util"))
+        public SimplifyComponent() : base(new Nomen("Simplify", "Reduce vertex count, auto-offset so the original stays inside.", "OpenNest_IA", "Util"))
         { Threading = ThreadingState.UiSingleThreaded; }
         public SimplifyComponent(IReader reader) : base(reader) { }
         protected override Grasshopper2.UI.Icon.IIcon IconInternal => icons.SvgVectorIcon.Load("simplify.svg");
@@ -246,11 +246,11 @@ namespace opennest_gh2.components
     }
 
     // Pack Objects: orient each object from its plane to 2D and lay them out — one ROW per input branch (X spaces
-    // objects within a row), rows stacked down by Y (GH1 Pack 3278ccf2-7220-1478-ae14-1b111e786bbd, tree-based).
-    [IoId("3278ccf2-7220-1478-ae14-1b111e786bbd")]
+    // objects within a row), rows stacked down by Y (GH1 Pack fb51013c-2ed7-4f56-8580-0f88099dc9b1, tree-based).
+    [IoId("fb51013c-2ed7-4f56-8580-0f88099dc9b1")]
     public class PackComponent : Component
     {
-        public PackComponent() : base(new Nomen("Pack Objects", "Lay objects out in rows (one per branch), oriented from 3D to 2D.", "OpenNest", "Util")) { }
+        public PackComponent() : base(new Nomen("Pack Objects", "Lay objects out in rows (one per branch), oriented from 3D to 2D.", "OpenNest_IA", "Util")) { }
         public PackComponent(IReader reader) : base(reader) { }
         protected override Grasshopper2.UI.Icon.IIcon IconInternal => icons.SvgVectorIcon.Load("pack_objects.svg");
 

@@ -26,7 +26,7 @@ namespace nest_lib
         public int Tightening { get; set; }
         public string ManagedPackingName { get; private set; }
 
-        private void run_cpp()
+        private void run_cpp(nest_rhino_lib.nest_geo geometry)
         {
             // Build partsLocal (offset display geometry) + assign ids exactly like the managed path.
             ManagedPackingName = null;
@@ -126,7 +126,9 @@ namespace nest_lib
                     RectangularPacking.Compact(Tightening,postStock,pvc.ToArray(),pxy.ToArray(),result,
                         SvgNest.Config.spacing,SvgNest.Config.sheetSpacing,()=>StopRequested);
             }
-            if (PackingEngine == 2 || (int)choice >= (int)PlacementTypeEnum.stripPacking)
+            var rotations=StripPacking.ResolveRotations(prot.ToArray(),SvgNest.Config.rotations);
+            bool hybrid = choice == PlacementTypeEnum.hybridStrip;
+            if (!hybrid && (PackingEngine == 2 || (int)choice >= (int)PlacementTypeEnum.stripPacking))
             {
                 bool strip = choice == PlacementTypeEnum.stripPacking;
                 var method = (RectangularPacking.Method)(int)choice;
@@ -134,25 +136,27 @@ namespace nest_lib
                 if (shc.Exists(v => v != 0) || (strip && phc.Exists(v => v != 0)))
                     throw new PackingMethodException(name + " requires sheets without holes." +
                         (strip ? " Strip Packing also requires parts without holes." : ""));
-                var parts = StripPacking.Read(pvc.ToArray(), pxy.ToArray(), pqty.ToArray(), !strip);
+                var counts=pvc.ToArray();
+                var points=pxy.ToArray();
+                var qty=pqty.ToArray();
+                var parts=StripPacking.Read(counts,points,qty,!strip);
                 var stock = StripPacking.Read(svc.ToArray(), sxy.ToArray(), null);
+                // A tilted rectangle can fail the fill test in its input frame.
+                // Check the permitted alignments before rejecting Strip Packing.
+                if (strip && parts==null && stock!=null && stock.Length>0)
+                    foreach (var candidate in StripPacking.Orientations(counts,points,rotations,
+                        stock[0],SvgNest.Config.sheetSpacing,TryAllRotations!=0,()=>StopRequested))
+                    {
+                        parts=StripPacking.Read(counts,candidate.points,qty);
+                        if (parts!=null) break;
+                    }
                 if (parts == null || stock == null || stock.Length == 0 ||
                     Array.Exists(stock, b => Math.Abs(b.W-stock[0].W)>1e-8 || Math.Abs(b.H-stock[0].H)>1e-8))
                     throw new PackingMethodException(name + " requires identical rectangular sheets and " +
                         (strip ? "near-rectangular parts." : "valid part outlines."));
-                StripPacking.Layout layout;
-                if (strip)
-                    layout = StripPacking.Best(parts, stock, SvgNest.Config.spacing,
-                                               SvgNest.Config.sheetSpacing, PartOrder != null);
-                else
-                {
-                    bool[] turns = Array.ConvertAll(parts, p => {
-                        int count = prot[p.Group] > 0 ? prot[p.Group] : SvgNest.Config.rotations;
-                        return count > 0 && count % 4 == 0;
-                    });
-                    layout = RectangularPacking.Solve(method, parts, stock, SvgNest.Config.spacing,
-                        SvgNest.Config.sheetSpacing, turns, PartOrder != null, () => StopRequested);
-                }
+                var layout=StripPacking.SolveOriented((int)choice,counts,points,qty,
+                    rotations,stock,SvgNest.Config.spacing,SvgNest.Config.sheetSpacing,
+                    PartOrder!=null,TryAllRotations!=0,()=>StopRequested);
                 if (layout == null || layout.X.Length != N)
                     throw new PackingMethodException(StopRequested ? "Packing cancelled." :
                         name + " could not place all parts. Try more sheets, automatic order or another packing method.");
@@ -165,7 +169,8 @@ namespace nest_lib
                 return;
             }
 
-            if (PackingEngine == 1 || Tightening == 3)
+            // The native rectangle shortcut treats any count >= 2 as a quarter turn.
+            if (PackingEngine == 1 || Tightening == 3 || (!hybrid && Array.Exists(rotations,n=>n!=1 && n!=4)))
             {
                 RectangularPacking.RequirePolygonPath(svc,sxy);
                 ManagedPackingName = "NFP / " + choice;
@@ -187,11 +192,7 @@ namespace nest_lib
                 clipByHull     = SvgNest.Config.clipByHull ? 1 : 0,
                 clipByRects    = SvgNest.Config.clipByRects ? 1 : 0,
                 simplify       = SvgNest.Config.simplify ? 1 : 0,
-                // Production: canonical DISCRETE-rotation SVGnest GA (correct concave placement) with
-                // PARALLEL NFP precompute -> ~3x faster cold first generation. tryAllRotations is the
-                // max-tightness opt-in (4-5x slower first run); off by default. Compaction off (the
-                // C++ compaction was empirically worse + slower). More rotations (num_of_rotations 8)
-                // packs tighter and is ~free with the parallel cache.
+
                 // NESTING ORDER | Select fixed order only when a list is supplied.
                 mode           = PartOrder == null ? 1 : NfpNestWrapper.nfp_ordered_mode(),
                 generations    = Math.Max(1, max_iterations),
@@ -201,7 +202,9 @@ namespace nest_lib
                 maxSheets      = 0,
                 edgeSamples      = -1,
                 compactionPasses = Tightening == 3 ? 3 : 0,
-                tryAllRotations  = TryAllRotations,
+                // Above eight the DLL caps its sweep at 45-degree steps.
+                // Use the on-grid first-fit search if that step is forbidden.
+                tryAllRotations  = Array.Exists(rotations,n=>n>8 && n%8!=0) ? 0 : TryAllRotations,
                 exactNfp         = ExactNfp,
                 // Stop early once the best layout has not improved for 30 generations AND all parts
                 // are placed: makes solve time the real convergence time instead of always running
@@ -211,11 +214,8 @@ namespace nest_lib
                 // Exact Minkowski void exclusion is opt-in (0 = fast convex-hull default). Expose as a
                 // component toggle when tight packing around non-convex sheet voids is wanted.
                 exactVoids       = 0,
-                // Part-aware orientation candidates: each part's own min-area-rectangle / longest-edge
-                // angles (+ quarter turns) are tried ahead of the uniform Rotations grid. Without it,
-                // Rotations >= 12 swept 45-degree steps from a random gene angle and could miss the
-                // narrow 0/180 window a sheet-length plate needs -> the biggest parts went unplaced.
-                smartRotations   = 1,
+                // Explicit counts keep the native GA and fit fallback on the requested grid.
+                smartRotations   = 0,
                 rotationTiltDeg  = 0
             };
 
@@ -225,10 +225,49 @@ namespace nest_lib
 
             NfpNestWrapper.nfp_cancel_reset();
 
-            int[] pvcA = pvc.ToArray(), pqtyA = pqty.ToArray(), protA = prot.ToArray(), phcA = phc.ToArray(), phvcA = phvc.ToArray();
+            int[] pvcA = pvc.ToArray(), pqtyA = pqty.ToArray(), protA = rotations, phcA = phc.ToArray(), phvcA = phvc.ToArray();
             double[] pxyA = pxy.ToArray(), phxyA = phxy.ToArray();
             int[] svcA = svc.ToArray(), shcA = shc.ToArray(), shvcA = shvc.ToArray();
             double[] sxyA = sxy.ToArray(), shxyA = shxy.ToArray();
+
+            if (hybrid)
+            {
+                var job = new HybridStripPacking {
+                    // Rank sheets by the same original areas as GH Utilization.
+                    NetAreas=srcOrder.ConvertAll(g=>opennest_2.NestMetrics.NetArea(
+                        geometry.boundary_sorted[g],ring=>{
+                            var curve=ring.Item4;
+                            if (curve==null || !curve.IsClosed) return double.NaN;
+                            using (var props=AreaMassProperties.Compute(curve))
+                                return props?.Area ?? double.NaN;
+                        })).ToArray(),
+                    Counts=pvcA, XY=pxyA, Qty=pqtyA, Rotations=protA,
+                    Holes=phcA, HoleSizes=phvcA, HoleXY=phxyA,
+                    Sheets=svcA, StockXY=sxyA, Voids=shcA, VoidSizes=shvcA, VoidXY=shxyA,
+                    Ordered=PartOrder != null
+                };
+                // The reduced solve uses different group indices. Publish only the
+                // merged result, never a partial native preview with reindexed IDs.
+                var task = Task.Run(() => job.Solve(pr, () => StopRequested));
+                while (!task.IsCompleted)
+                {
+                    if (StopRequested) NfpNestWrapper.nfp_cancel();
+                    Thread.Sleep(40);
+                }
+                StripPacking.Layout layout;
+                try { layout = task.GetAwaiter().GetResult(); }
+                catch (Exception ex) { throw new PackingMethodException("Hybrid Strip Packing failed. " + ex.Message); }
+                if (layout == null || layout.X.Length != N)
+                    throw new PackingMethodException(StopRequested ? "Packing cancelled." :
+                        "Hybrid Strip Packing could not fit all parts. Check the stock, offsets and allowed rotations.");
+                Compact(layout);
+                applyDllLayout(srcOrder, instancesBySource, sheetOx, sheetOy,
+                               layout.X, layout.Y, layout.Angle ?? new double[N], layout.Sheet, layout.Group);
+                ManagedPackingName = "Hybrid Strip Packing / " + job.Strategy;
+                CurrentGeneration = 1;
+                CurrentFitness = System.Linq.Enumerable.Count(System.Linq.Enumerable.Distinct(layout.Sheet));
+                return;
+            }
 
             var solveTask = Task.Run(() =>
             {
@@ -297,7 +336,7 @@ namespace nest_lib
             }
 
             var counter = new Dictionary<int, int>();
-            var usedSheets = new HashSet<int>();
+            int lastSheet = -1;
             int N = context.Polygons.Count;
             for (int k = 0; k < N; k++)
             {
@@ -323,14 +362,15 @@ namespace nest_lib
                     poly.y = ty[k] + sheetOy[shid] + corrY;
                     poly.rotation = (float)ang[k];
                     poly.sheet = context.Sheets[shid];
-                    usedSheets.Add(shid);
+                    lastSheet = Math.Max(lastSheet, shid);
                 }
                 else
                 {
                     poly.x = -1000; poly.y = 0; poly.sheet = null;
                 }
             }
-            context.SheetsNotUsed = context.Sheets.Count - usedSheets.Count;
+            // Output sheets are a prefix. Keep skipped sheets so IDs and areas stay aligned.
+            context.SheetsNotUsed = context.Sheets.Count - (lastSheet + 1);
         }
     }
 }

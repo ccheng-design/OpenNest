@@ -6,7 +6,7 @@ using Rhino.Geometry;
 namespace opennest_2
 {
     // OpenNest3D — 3D mesh-mesh nesting (voxel / FFT "spectral" packing). Sits beside OpenNest1 /
-    // OpenNest2 / OpenNestCollision (same "OpenNest2" panel, primary exposure). Inputs: a list of Meshes
+    // OpenNest2 / OpenNestCollision (same "Nesting" panel, primary exposure). Inputs: a list of Meshes
     // (parts), a container Box, voxel resolution, orientation count, height penalty, per-part quantities,
     // and a Run gate. Outputs: the parts moved into the container, their placement Transforms, the
     // container id per instance (-1 = did not fit), and the source part index. The native solve can take
@@ -14,9 +14,9 @@ namespace opennest_2
     public class OpenNest3DComponent : GH_Component
     {
         public OpenNest3DComponent()
-          : base("OpenNest3D", "OpenNest3D",
+          : base("OpenNest_IA 3D", "IA 3D",
                  "3D mesh-mesh nesting (spectral / FFT packing). Packs meshes into a container box.",
-                 "Params", "OpenNest2")
+                 "OpenNest_IA", "Nesting")
         {
         }
 
@@ -197,7 +197,7 @@ namespace opennest_2
             catch (Exception e)
             {
                 AddRuntimeMessage(GH_RuntimeMessageLevel.Error, e.Message);
-                Rhino.RhinoApp.WriteLine("OpenNest3D: " + e);
+                Rhino.RhinoApp.WriteLine("OpenNest_IA 3D: " + e);
             }
         }
 
@@ -251,6 +251,6 @@ namespace opennest_2
             }
         }
 
-        public override Guid ComponentGuid => new Guid("21b6bc0c-4302-41b8-ba51-ac99c4a9632a");
+        public override Guid ComponentGuid => new Guid("f1adc62f-65e3-4497-bb19-85d70377bb06");
     }
 }

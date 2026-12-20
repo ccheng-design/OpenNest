@@ -13,7 +13,7 @@ namespace opennest_2
         public component_sheets_surfaces()
           : base("Sheets (Surfaces)", "Sheets Srf",
             "Defines the sheets to nest onto from planar surfaces instead of polylines; holes come from the surface boundaries.",
-             "Params", "OpenNest2")
+             "OpenNest_IA", "Inputs")
         {
         }
 
@@ -164,7 +164,7 @@ namespace opennest_2
 
         protected override System.Drawing.Bitmap Icon => Properties.Resources.sheet_surface;
 
-        public override Guid ComponentGuid => new Guid("11E19CE6-E1A3-47B1-9A91-ECC959D1DFCA");
+        public override Guid ComponentGuid => new Guid("cb050725-3ab2-4e9d-9210-13a8e8a256d1");
 
         /////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
         ///Predefined Inputs and Groups

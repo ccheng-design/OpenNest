@@ -12,10 +12,10 @@ using nest_rhino_lib;
 namespace opennest_gh2.components
 {
     // Merge: combine several OpenNest Geometry (nest_geo) streams into one.
-    [IoId("8eb83827-eb1d-457e-a45e-a29a241d314d")]
+    [IoId("c2806c30-8c37-4bcd-ba56-8cddf3f4c388")]
     public class MergeComponent : Component
     {
-        public MergeComponent() : base(new Nomen("Merge", "Merge several OpenNest Geometry streams.", "OpenNest", "Input")) { }
+        public MergeComponent() : base(new Nomen("Merge", "Merge several OpenNest Geometry streams.", "OpenNest_IA", "Input")) { }
         public MergeComponent(IReader reader) : base(reader) { }
         protected override Grasshopper2.UI.Icon.IIcon IconInternal => icons.SvgVectorIcon.Load("merge.svg");
 
@@ -37,10 +37,10 @@ namespace opennest_gh2.components
     }
 
     // Sheets (Surfaces): build nest_sheets from planar Breps' boundary loops.
-    [IoId("11e19ce6-e1a3-47b1-9a91-ecc959d1dfca")]
+    [IoId("cb050725-3ab2-4e9d-9210-13a8e8a256d1")]
     public class SheetsSurfacesComponent : Component
     {
-        public SheetsSurfacesComponent() : base(new Nomen("Sheets (Surfaces)", "Define nesting sheets from planar surfaces.", "OpenNest", "Input")) { }
+        public SheetsSurfacesComponent() : base(new Nomen("Sheets (Surfaces)", "Define nesting sheets from planar surfaces.", "OpenNest_IA", "Input")) { }
         public SheetsSurfacesComponent(IReader reader) : base(reader) { }
         protected override Grasshopper2.UI.Icon.IIcon IconInternal => icons.SvgVectorIcon.Load("sheet_surface.svg");
 
@@ -89,10 +89,10 @@ namespace opennest_gh2.components
     }
 
     // Geometry (Surfaces): build nest_geo from planar Breps' boundary loops.
-    [IoId("d5a5685a-5bf3-45a2-1c32-1a54a0d1a10e")]
+    [IoId("dbe59ec8-7943-40b0-aee7-665393bceb1a")]
     public class GeometrySurfacesComponent : Component
     {
-        public GeometrySurfacesComponent() : base(new Nomen("Geometry (Surfaces)", "Prepare parts for nesting from planar surfaces.", "OpenNest", "Input")) { }
+        public GeometrySurfacesComponent() : base(new Nomen("Geometry (Surfaces)", "Prepare parts for nesting from planar surfaces.", "OpenNest_IA", "Input")) { }
         public GeometrySurfacesComponent(IReader reader) : base(reader) { }
         protected override Grasshopper2.UI.Icon.IIcon IconInternal => icons.SvgVectorIcon.Load("element_surface.svg");
 

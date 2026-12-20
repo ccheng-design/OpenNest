@@ -14,7 +14,7 @@ namespace opennest_2
         public ComponentText()
           : base("Text", "Text",
               "Builds text outlines as curves for laser-cutting or milling.",
-               "Params", "OpenNest2") {
+               "OpenNest_IA", "Objects") {
         }
 
         public override GH_Exposure Exposure => GH_Exposure.octonary;
@@ -129,6 +129,6 @@ namespace opennest_2
         /// <summary>
         /// Gets the unique ID for this component. Do not change this ID after release.
         /// </summary>
-        public override Guid ComponentGuid => new Guid("e47a4beb-a459-4915-90a7-a18adc56f33c"); 
+        public override Guid ComponentGuid => new Guid("4a968443-2933-4150-9eee-2dc238d1bea9");
     }
 }

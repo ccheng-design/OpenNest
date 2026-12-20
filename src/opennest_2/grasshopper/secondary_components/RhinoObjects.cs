@@ -16,7 +16,7 @@ namespace opennest_2
         public RhinoObjects()
           : base("Rhino Objects", "RhinoObjects",
               "Reads referenced Rhino objects, with attributes such as text, into planar Breps for nesting.",
-              "Params", "OpenNest2") {
+              "OpenNest_IA", "Objects") {
         }
 
         public override GH_Exposure Exposure => GH_Exposure.octonary;
@@ -283,7 +283,7 @@ namespace opennest_2
         }
 
         public override Guid ComponentGuid {
-            get { return new Guid("{3278ccf2-1258-4896-ae14-1b125e122bbd}"); }
+            get { return new Guid("{037295af-369f-4fe3-ad32-f915686f9e04}"); }
         }
     }
 }

@@ -6,7 +6,7 @@ using Grasshopper2.Parameters;
 using Grasshopper2.Parameters.Standard;
 using Grasshopper2.UI;
 using GrasshopperIO;
-using opennest_2;   // NestOption + NestOptionCatalog (compiled into opennest_2.gha, bundled next to this .rhp)
+using opennest_2;   // NestOption + NestOptionCatalog (compiled into OpenNest_IA.gha, bundled next to this .rhp)
 
 namespace opennest_gh2.components
 {
@@ -17,7 +17,7 @@ namespace opennest_gh2.components
     // optional and documented from NestOptionCatalog (one source of truth with the on-canvas option rows);
     // choice options are integers whose VALUE is the emitted token. The dynamic swap uses GH2's programmatic
     // parameter API (Parameters.RemoveInput/AddInput), marshalled OUTSIDE the solution pass.
-    [IoId("a7f3d2c8-91b4-4e6a-b05d-3c8e7f2a1d96")]
+    [IoId("fcf244c0-de09-4afe-862e-c818c652e298")]
     public class NestOptionsComponent : Component
     {
         public const int SOLVER_AUTO = -1, SOLVER_OPENNEST2 = 0, SOLVER_COLLISION = 1;
@@ -32,11 +32,11 @@ namespace opennest_gh2.components
         private Grasshopper2.Doc.SolutionServer _hookedSolution;   // the solution server we listen to
 
         public NestOptionsComponent()
-            : base(new Nomen("NestOptions",
+            : base(new Nomen("OpenNest_IA Options",
                 "Builds the option strings for a nesting solver. Solver = -1 (Auto, default) follows the solver this is "
-                + "wired into; 0 (OpenNest2) / 1 (OpenNestCollision) forces it. The remaining inputs swap to that "
+                + "wired into; 0 (OpenNest_IA) / 1 (OpenNest_IA Collision) forces it. The remaining inputs swap to that "
                 + "solver's option set. Wire the output into the solver component's Options input.",
-                "OpenNest", "Nest"))
+                "OpenNest_IA", "Nest"))
         { Threading = ThreadingState.UiSingleThreaded; try { DocumentChanged += OnDocumentChanged; HookSolution(); } catch { } }
 
         // Restored components get their parameters straight from the archive (whatever solver layout was

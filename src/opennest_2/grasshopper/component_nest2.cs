@@ -69,6 +69,9 @@ namespace opennest_2
         // RE-EMITS it instead of wiping — fixes a downstream OpenNest "results erase after the solve" in A->B chains.
         private bool _hasResult = false;
         private List<Polyline> _out_sheets;
+        private double[] _outUtilization;
+        private string _completedMessage;
+        private readonly System.Diagnostics.Stopwatch _solveClock = new System.Diagnostics.Stopwatch();
         private GH_Structure<GH_Curve> _out_borders, _out_sheettxt;
         private GH_Structure<IGH_GeometricGoo> _out_allgeo, _out_geomattr;
         private GH_Structure<GH_Transform> _out_xforms;
@@ -144,9 +147,9 @@ namespace opennest_2
         }
 
         public component2_nest()
-              : base("OpenNest2", "OpenNest2",
+              : base("OpenNest_IA", "OpenNest_IA",
                 "Nests parts onto sheets with the no-fit-polygon genetic solver, keeping each part's attributes. Feed it the Sheets and Geometry components.",
-                "Params", "OpenNest2")
+                "OpenNest_IA", "Nesting")
         {
             // One UI clock (~8 fps). AutoReset=false + re-arm avoids tick pile-up if a frame is slow.
             _timer = new System.Timers.Timer(120) { AutoReset = false };
@@ -208,12 +211,12 @@ namespace opennest_2
                     // Batch mode: show "batch b/n · gen g" and keep the static sheet backdrop (a per-batch live
                     // outline preview would be drawn in the untiled block frame — misleading). Just repaint the label.
                     int g = nest != null ? nest.CurrentGeneration : 0;
-                    this.Message = _cancelled
+                    string progress = _cancelled
                         ? ("stopping…  batch " + (_batchCur + 1) + "/" + _batchCount)
                         : ("batch " + (_batchCur + 1) + "/" + _batchCount + "   gen " + g + " / " + _totalGenerations + "   (ESC = stop)");
                     Rhino.RhinoApp.InvokeOnUiThread((Action)(() =>
                     {
-                        try { if (_phase == Phase.Computing) { OnDisplayExpired(true); Rhino.RhinoDoc.ActiveDoc?.Views.Redraw(); } }
+                        try { if (_phase == Phase.Computing) { this.Message = progress + " | " + NestMetrics.Duration(_solveClock.Elapsed); OnDisplayExpired(true); Rhino.RhinoDoc.ActiveDoc?.Views.Redraw(); } }
                         catch (Exception ex) { Rhino.RhinoApp.WriteLine(ex.ToString()); }
                     }));
                 }
@@ -221,7 +224,7 @@ namespace opennest_2
                 {
                     int gen = nest != null ? nest.CurrentGeneration : 0;
                     double fit = nest != null ? nest.CurrentFitness : 0.0;
-                    this.Message = _cancelled
+                    string progress = _cancelled
                         ? ("stopping…  gen " + gen)
                         : ("gen " + gen + " / " + _totalGenerations + "   fit " + fit.ToString("F3") + "   (ESC = stop)");
                     Rhino.RhinoApp.InvokeOnUiThread((Action)(() =>
@@ -230,6 +233,7 @@ namespace opennest_2
                         {
                             if (_phase == Phase.Computing && nest != null)
                             {
+                                this.Message = progress + " | " + NestMetrics.Duration(_solveClock.Elapsed);
                                 _previewSheets = nest.LiveSheets;
                                 _previewBorders = nest.LiveBorders;
                                 OnDisplayExpired(true);                    // repaint the capsule/label
@@ -247,8 +251,8 @@ namespace opennest_2
 
         protected override void RegisterInputParams(GH_Component.GH_InputParamManager pManager)
         {
-            pManager.AddGenericParameter("Sheets", "Sheets", "From OpenNest tab, use component Sheets.", GH_ParamAccess.tree);
-            pManager.AddGenericParameter("Geometry", "Geometry", "From OpenNest tab, use component Geometry. When the Batch option is ON, each data-tree BRANCH is nested as its own clustered batch (kept together as one block, one batch per sheet — shape the tree upstream, e.g. Partition List, to control grouping); a flat input (one branch) is one combined nest.", GH_ParamAccess.tree);
+            pManager.AddGenericParameter("Sheets", "Sheets", "From OpenNest_IA tab, use component Sheets.", GH_ParamAccess.tree);
+            pManager.AddGenericParameter("Geometry", "Geometry", "From OpenNest_IA tab, use component Geometry. When the Batch option is ON, each data-tree BRANCH is nested as its own clustered batch (kept together as one block, one batch per sheet — shape the tree upstream, e.g. Partition List, to control grouping); a flat input (one branch) is one combined nest.", GH_ParamAccess.tree);
 
             // Optional wired options ("key value" strings, e.g. from the Nest Options component); they override
             // the matching on-canvas option rows. Inserted BEFORE Iterations. MakeOptionsInput is shared with the
@@ -277,6 +281,7 @@ namespace opennest_2
             pManager.AddIntegerParameter("Sheet Id", "Sheet Id", "Sheet index each part landed on.", GH_ParamAccess.tree);
             pManager.AddCurveParameter("Sheet Txt", "Sheet Txt", "Sheet-number labels as text curves.", GH_ParamAccess.tree);
             pManager.AddGeometryParameter("Attributes", "Attributes", "Attribute geometry carried with each part.", GH_ParamAccess.tree);
+            pManager.AddNumberParameter("Utilization", "Utilization %", "Net part area as a percentage of usable sheet area. List index matches Sheet Id. Holes are subtracted and part clearance is excluded.", GH_ParamAccess.list);
             for (int i = 0; i < pManager.ParamCount; i++)
                 pManager.HideParameter(i);
         }
@@ -315,6 +320,7 @@ namespace opennest_2
             if (_out_sheetid  != null) DA.SetDataTree(4, _out_sheetid);
             if (_out_sheettxt != null) DA.SetDataTree(5, _out_sheettxt);
             if (_out_geomattr != null) DA.SetDataTree(6, _out_geomattr);
+            if (_outUtilization != null) DA.SetDataList(7, _outUtilization);
         }
 
         // Run OFF: drop the cached result and ALL preview/display geometry so every output goes blank and the
@@ -322,6 +328,8 @@ namespace opennest_2
         private void ClearOutputsAndPreview()
         {
             _hasResult = false;
+            _outUtilization = null;
+            _completedMessage = null;
             _out_sheets = null; _out_borders = null; _out_allgeo = null;
             _out_xforms = null; _out_sheetid = null; _out_sheettxt = null; _out_geomattr = null;
             nest_geos = new List<nest_rhino_lib.nest_geo>();
@@ -400,7 +408,7 @@ namespace opennest_2
                 // (toggle Run off to clear it). Run=FALSE is handled at the top of SolveInstance, never here.
                 if (!_runActive)
                 {
-                    this.Message = _hasResult ? "stopped (Esc)" : null;
+                    this.Message = _hasResult ? _completedMessage : null;
                     EmitCachedOutputs(DA);
                     return;
                 }
@@ -410,7 +418,7 @@ namespace opennest_2
                     // Run is ON but this is a plain re-expire (an input/option/canvas change while the session
                     // is live): keep showing the last result and debounce an auto-restart on a real change.
                     if (InputsChanged(DA)) { ArmDebounce(); this.Message = "live — restarting…"; }
-                    else this.Message = "live — watching";
+                    else if (_hasResult) this.Message = _completedMessage;
                     EmitCachedOutputs(DA);
                     return;
                 }
@@ -463,9 +471,9 @@ namespace opennest_2
                     else
                     {
                         try { NfpNest.NfpNestWrapper.nfp_ordered_mode(); }
-                        catch (EntryPointNotFoundException) { error = "Order requires the updated nfp_nest.dll. Install it alongside OpenNest2 and restart Rhino."; }
-                        catch (DllNotFoundException) { error = "Cannot load nfp_nest.dll for ordered placement."; }
-                        catch (BadImageFormatException) { error = "The installed nfp_nest.dll is incompatible with Rhino."; }
+                        catch (EntryPointNotFoundException) { error = "Order requires the updated nfp_nest_ia.dll. Install it alongside OpenNest_IA and restart Rhino."; }
+                        catch (DllNotFoundException) { error = "Cannot load nfp_nest_ia.dll for ordered placement."; }
+                        catch (BadImageFormatException) { error = "The installed nfp_nest_ia.dll is incompatible with Rhino."; }
                     }
                     if (error != null)
                     {
@@ -640,7 +648,7 @@ namespace opennest_2
                     _phase = Phase.Idle;
                     StopClocks();
                     AddRuntimeMessage(GH_RuntimeMessageLevel.Error, _packingError);
-                    this.Message = "Packing stopped";
+                    this.Message = "Packing stopped | " + NestMetrics.Duration(_solveClock.Elapsed);
                     return;
                 }
                 nest_lib.rhino_example nest = _pendingNest;
@@ -675,6 +683,24 @@ namespace opennest_2
                         output_sheets.Add(new Polyline(nest.output_sheets[i][j]));
                 DA.SetDataList(0, output_sheets);
                 this.sheets_display.AddRange(nest.output_sheets);
+
+                // Use original closed curves (Item4), never the inflated solver polygons.
+                // The placement transform is rigid, so measure a group once for all copies.
+                var stockAreas = nest.output_sheets.Select(rings =>
+                    NestMetrics.NetArea(rings, SheetRingArea)).ToArray();
+                var utilization = NestMetrics.Utilization(stockAreas, nest.output_polygon_sheet_ids,
+                    group => NestMetrics.NetArea(nest_geo.boundary_sorted[group], ring =>
+                    {
+                        var curve = ring.Item4;
+                        if (curve == null || !curve.IsClosed) return double.NaN;
+                        using (var properties = AreaMassProperties.Compute(curve))
+                            return properties?.Area ?? double.NaN;
+                    }));
+                if (utilization.Any(double.IsNaN))
+                    AddRuntimeMessage(GH_RuntimeMessageLevel.Warning, "A sheet or part area could not be measured. Its utilization is NaN.");
+                if (utilization.Any(value => value > 100.001))
+                    AddRuntimeMessage(GH_RuntimeMessageLevel.Warning, "Utilization exceeds 100%. Check boundaries, holes and placement overlap.");
+                DA.SetDataList(7, utilization);
 
                 GH_Structure<GH_Curve> borders = new GH_Structure<GH_Curve>();
                 GH_Structure<IGH_GeometricGoo> all_geo_groups = new GH_Structure<IGH_GeometricGoo>();
@@ -822,6 +848,9 @@ namespace opennest_2
                 DA.SetDataTree(5, sheet_txt);
 
                 // Cache this completed result so a later no-Run re-expire re-emits it instead of clearing.
+                _outUtilization = utilization;
+                _completedMessage = this.Message + " | " + NestMetrics.Duration(_solveClock.Elapsed);
+                this.Message = _completedMessage;
                 _out_sheets = output_sheets; _out_borders = borders; _out_allgeo = all_geo_groups;
                 _out_xforms = xforms; _out_sheetid = sheet_id; _out_sheettxt = sheet_txt; _out_geomattr = geometry_attributes;
                 _hasResult = true;
@@ -851,6 +880,7 @@ namespace opennest_2
         {
             try
             {
+                _solveClock.Restart();
                 _packingError = null;
                 if (_batchActive) RunBatchSolveCore();
                 else _pendingNest.static_solver(ref _pendingNestGeo);
@@ -860,7 +890,7 @@ namespace opennest_2
                 _packingError = ex.Message;
             }
             catch (Exception ex) { Rhino.RhinoApp.WriteLine(ex.ToString()); }
-            finally { ReleaseEngine(); }   // frees the engine AND wakes the next queued component
+            finally { _solveClock.Stop(); ReleaseEngine(); }   // frees the engine AND wakes the next queued component
             _phase = Phase.Ready;
             // marshal the re-solve onto the UI thread; NEVER call ExpireSolution from a worker thread.
             Rhino.RhinoApp.InvokeOnUiThread((Action)(() => { try { ExpireSolution(true); } catch { } }));
@@ -991,6 +1021,22 @@ namespace opennest_2
             }
             catch { }
             return 1;
+        }
+
+        // Sheet rings are in the XY layout frame. Work relative to the
+        // first vertex to avoid cancellation for stock far from the origin.
+        private static double SheetRingArea(Polyline ring)
+        {
+            if (ring == null || ring.Count < 3) return double.NaN;
+            var origin = ring[0];
+            double twiceArea = 0;
+            for (int i = 2; i < ring.Count; ++i)
+            {
+                var a = ring[i-1] - origin;
+                var b = ring[i] - origin;
+                twiceArea += a.X*b.Y - a.Y*b.X;
+            }
+            return 0.5 * Math.Abs(twiceArea);
         }
 
         private void StartClocks()
@@ -1325,7 +1371,7 @@ namespace opennest_2
 
         protected override System.Drawing.Bitmap Icon => Properties.Resources.opennest_2;
 
-        public override Guid ComponentGuid => new Guid("55F51CCA-4E86-4498-8FCE-38ABBE131C8C");
+        public override Guid ComponentGuid => new Guid("961234a4-a678-4bc0-8ef2-a0f29241748c");
 
     }
 }

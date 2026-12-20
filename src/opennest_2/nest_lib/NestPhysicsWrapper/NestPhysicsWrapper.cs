@@ -30,7 +30,7 @@ namespace NestPhysics
     public static class NestPhysicsWrapper
     {
         // Bare name -> resolves to nest_physics.dll on Windows and nest_physics.dylib on macOS.
-        private const string LIBRARY_NAME = "nest_physics";
+        private const string LIBRARY_NAME = "nest_physics_ia";
 
         // Returns 0 on success. Output buffers are allocated by the caller (length = part_count, except
         // out_n_sheets which is length 1 / a single int).

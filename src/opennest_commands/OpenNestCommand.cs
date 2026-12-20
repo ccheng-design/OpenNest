@@ -11,7 +11,7 @@ using nest_rhino_lib;
 
 namespace opennest_commands
 {
-    // ONE command-line nester. Type "OpenNest": select SHEET(s), then make ONE mixed selection of parts and
+    // ONE command-line nester. Type "OpenNestIA": select SHEET(s), then make ONE mixed selection of parts and
     // markup. Every Grasshopper option is a clickable command-line option (Engine, Rotations, Seed, …).
     //
     // CLASSIFICATION (one mixed pick): a planar SURFACE becomes a part (outer loop = border, inner loops =
@@ -20,10 +20,10 @@ namespace opennest_commands
     // solver. Results bake into layers opennest_sheets / opennest_outlines / opennest_attributes, with a
     // sublayer per source layer, preserving each object's color / material / name / groups. The solve runs on a
     // BACKGROUND thread (UI pumped) so Rhino never freezes.
-    [System.Runtime.InteropServices.Guid("c2e7b4d8-5a16-4e93-bf02-9d3c1a76e548")]
+    [System.Runtime.InteropServices.Guid("77a1d1d4-d5f5-4dce-ad43-54a49136d786")]
     public class OpenNestCommand : Command
     {
-        public override string EnglishName => "OpenNest";
+        public override string EnglishName => "OpenNestIA";
 
         // ---- sticky option state (defaults MATCH the Grasshopper components) ----
         static int s_engine = 0;        // 0 = NFP (OpenNest2), 1 = Collision (OpenNestCollision)
@@ -44,7 +44,7 @@ namespace opennest_commands
             var sheetPicks = SelectPicks("Select SHEET(s) to nest onto, then press Enter", preselect: true);
             if (sheetPicks == null || sheetPicks.Count == 0) return Result.Cancel;
             var sheetObjs = sheetPicks.Select(p => GeometryToOutlines(p.Geom)).Where(o => o.Count > 0).ToList();
-            if (sheetObjs.Count == 0) { RhinoApp.WriteLine("OpenNest: no closed sheet outlines."); return Result.Failure; }
+            if (sheetObjs.Count == 0) { RhinoApp.WriteLine("OpenNest_IA: no closed sheet outlines."); return Result.Failure; }
 
             // 2) PARTS + ATTRIBUTES — one mixed pick, with the full option menu.
             doc.Objects.UnselectAll(); doc.Views.Redraw();
@@ -81,7 +81,7 @@ namespace opennest_commands
                 if (owner != null) owner.Attrs.Add(bc.Key);
                 else parts.Add(new Part { Rings = bc.Value.ToArray(), Outer = outer, Attr = bc.Key.Attr });
             }
-            if (parts.Count == 0) { RhinoApp.WriteLine("OpenNest: no part boundaries (planar surfaces / closed curves) in the selection."); return Result.Failure; }
+            if (parts.Count == 0) { RhinoApp.WriteLine("OpenNest_IA: no part boundaries (planar surfaces / closed curves) in the selection."); return Result.Failure; }
 
             // 4) Remaining markup (open curves, text, points, hatches) -> the part that contains it.
             int skipped = 0;
@@ -90,7 +90,7 @@ namespace opennest_commands
                 var owner = FindOwnerPart(parts, a.Geom);
                 if (owner != null) owner.Attrs.Add(a); else skipped++;
             }
-            if (skipped > 0) RhinoApp.WriteLine($"OpenNest: {skipped} markup object(s) were inside no part and were skipped.");
+            if (skipped > 0) RhinoApp.WriteLine($"OpenNest_IA: {skipped} markup object(s) were inside no part and were skipped.");
 
             // 5) Build nest_geo (boundaries only; identify_groups pairs holes by containment). Track ring counter
             //    -> part index so we can map a solved part back to its source object + attributes after sorting.
@@ -111,7 +111,7 @@ namespace opennest_commands
             // attribute) — so the only inner rings identify_groups ever sees are real surface trims.
             nest_geo geoLocal = nest_geo_util.geo_to_nest_geo(curvesGrouped, copies, new List<double> { 0, 0 }, null, hard_coded_input: false);
             if (geoLocal.boundary_sorted == null || geoLocal.boundary_sorted.Count == 0)
-            { RhinoApp.WriteLine("OpenNest: no closed part boundaries detected."); return Result.Failure; }
+            { RhinoApp.WriteLine("OpenNest_IA: no closed part boundaries detected."); return Result.Failure; }
 
             var helper = new nest_geo();
             // 0 + keep_all = exact sheet outline. sheet_to_polylines (not curve_to_polyline per loop) because a
@@ -121,7 +121,7 @@ namespace opennest_commands
             var plinesList = sheetObjs
                 .Select(o => helper.sheet_to_polylines(o))
                 .Where(l => l.Count > 0).ToList();
-            if (plinesList.Count == 0) { RhinoApp.WriteLine("OpenNest: no valid sheet outlines."); return Result.Failure; }
+            if (plinesList.Count == 0) { RhinoApp.WriteLine("OpenNest_IA: no valid sheet outlines."); return Result.Failure; }
             double gap = diag * 0.03;
 
             // AUTO-OVERFLOW: duplicate the selected sheet set to the RIGHT so parts that don't fit spill onto
@@ -142,7 +142,7 @@ namespace opennest_commands
 
             string engineName = s_engine == 0 ? "NFP" : "Collision";
             int holeCount = geoLocal.boundary_sorted.Count(g => g.Count > 1);
-            RhinoApp.WriteLine($"OpenNest [{engineName}]: {geoLocal.boundary_sorted.Count} part(s) ({holeCount} with holes), {parts.Sum(p => p.Attrs.Count)} attribute(s), {plinesList.Count} sheet(s). Solving in the background…");
+            RhinoApp.WriteLine($"OpenNest_IA [{engineName}]: {geoLocal.boundary_sorted.Count} part(s) ({holeCount} with holes), {parts.Sum(p => p.Attrs.Count)} attribute(s), {plinesList.Count} sheet(s). Solving in the background…");
 
             // 6) SOLVE on a background thread (pump the UI).
             nest_lib.rhino_example nfp = null;
@@ -169,14 +169,14 @@ namespace opennest_commands
             });
             while (!task.IsCompleted)
             {
-                string msg = nfp != null ? $"OpenNest [NFP] solving…  gen {SafeGen(nfp)}/{s_nfpIter}" : "OpenNest [Collision] solving…  (please wait)";
+                string msg = nfp != null ? $"OpenNest_IA [NFP] solving…  gen {SafeGen(nfp)}/{s_nfpIter}" : "OpenNest_IA [Collision] solving…  (please wait)";
                 RhinoApp.SetCommandPrompt(msg + "   (Rhino stays responsive)");
                 try { Eto.Forms.Application.Instance?.RunIteration(); } catch { }   // cross-platform UI pump (Win + Mac)
                 System.Threading.Thread.Sleep(40);
             }
             if (solveError != null)
             {
-                RhinoApp.WriteLine("OpenNest: solve failed — " + (solveError is DllNotFoundException ? "native solver DLL not found. " : "") + solveError.Message);
+                RhinoApp.WriteLine("OpenNest_IA: solve failed — " + (solveError is DllNotFoundException ? "native solver DLL not found. " : "") + solveError.Message);
                 return Result.Failure;
             }
             if (col != null) col.Assemble();
@@ -231,7 +231,7 @@ namespace opennest_commands
 
                 int sheetsUsed = AddSheetFrames(doc, sheetsLocal, sheetLayer, placedBB);
                 doc.Views.Redraw();
-                RhinoApp.WriteLine($"OpenNest [{engineName}]: done — baked {baked} object(s) into opennest_outlines / opennest_attributes, on {sheetsUsed} sheet(s).");
+                RhinoApp.WriteLine($"OpenNest_IA [{engineName}]: done — baked {baked} object(s) into opennest_outlines / opennest_attributes, on {sheetsUsed} sheet(s).");
             }
             finally { doc.EndUndoRecord(undo); }
             return Result.Success;

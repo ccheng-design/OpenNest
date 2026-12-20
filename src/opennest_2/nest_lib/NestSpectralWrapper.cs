@@ -8,7 +8,7 @@ namespace opennest_2
     // plain managed int[]/double[] for in/out arrays (the marshaller pins them for the call).
     public static class NestSpectralWrapper
     {
-        private const string LIBRARY_NAME = "nest_spectral";
+        private const string LIBRARY_NAME = "nest_spectral_ia";
 
         // Must match NsParams in nest_spectral_capi.h field-for-field (int,int,double,int,int,double).
         [StructLayout(LayoutKind.Sequential)]

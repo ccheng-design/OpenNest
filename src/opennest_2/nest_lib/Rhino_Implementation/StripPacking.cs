@@ -4,7 +4,7 @@ using System.Linq;
 
 namespace nest_lib
 {
-    // Compete with the native layout on sheet count. No rotations or scaling.
+    // Each strip pass works on pre-oriented outlines in sheet-local coordinates.
     internal static class StripPacking
     {
         internal struct Box { public double X,Y,W,H; public int Group; }
@@ -41,6 +41,163 @@ namespace nest_lib
                 k += 2*n;
             }
             return boxes.ToArray();
+        }
+
+        internal static int[] ResolveRotations(int[] overrides,int global)
+            => overrides.Select(n=>n>0?n:Math.Max(1,global)).ToArray();
+
+        // Rotate about the same origin used by applyDllLayout. Recompute the
+        // actual bounds, since rotating a bounding box overstates tilted parts.
+        internal static IEnumerable<(double[] points,double[] angles)> Orientations(
+            int[] counts,double[] xy,int[] rotations,Box stock,double margin,bool all,Func<bool> cancelled)
+        {
+            var zero=new double[counts.Length];
+            yield return (xy,zero);
+            if (rotations.All(n=>n<=2)) yield break;
+            var fit=new double[counts.Length];
+            var wide=new double[counts.Length];
+            var tall=new double[counts.Length];
+            var candidates=new List<double[]>();
+            int start=0;
+            for (int g=0;g<counts.Length;g++)
+            {
+                int n=rotations[g];
+                // Opposite orientations have identical envelope dimensions.
+                int unique=n%2==0?n/2:n;
+                int samples=Math.Min(8,unique);
+                double bestArea=double.PositiveInfinity, minW=bestArea, minH=bestArea;
+                for (int k=0;k<samples;k++)
+                {
+                    if (cancelled()) yield break;
+                    int index=(int)Math.Round((double)k*unique/samples);
+                    double angle=360.0*index/n;
+                    if (k>0 && all)
+                    {
+                        if (candidates.Count<k) candidates.Add(new double[counts.Length]);
+                        candidates[k-1][g]=angle;
+                    }
+                    var (c,s)=Basis(angle);
+                    double l=double.MaxValue,b=l,r=-l,t=-l;
+                    for (int i=start;i<start+2*counts[g];i+=2)
+                    {
+                        double x=c*xy[i]-s*xy[i+1], y=s*xy[i]+c*xy[i+1];
+                        l=Math.Min(l,x); r=Math.Max(r,x);
+                        b=Math.Min(b,y); t=Math.Max(t,y);
+                    }
+                    double w=r-l,h=t-b;
+                    if (w>stock.W-2*margin || h>stock.H-2*margin) continue;
+                    if (w*h<bestArea) { bestArea=w*h; fit[g]=angle; }
+                    if (w<minW) { minW=w; tall[g]=angle; }
+                    if (h<minH) { minH=h; wide[g]=angle; }
+                }
+                start+=2*counts[g];
+            }
+            candidates.Insert(0,fit);
+            candidates.Add(wide);
+            candidates.Add(tall);
+            var seen=new List<double[]> { zero };
+            foreach (var angles in candidates)
+            {
+                if (cancelled()) yield break;
+                if (seen.Any(a=>a.SequenceEqual(angles))) continue;
+                seen.Add(angles);
+                var points=new double[xy.Length];
+                int i=0;
+                for (int g=0;g<counts.Length;g++)
+                {
+                    var (c,s)=Basis(angles[g]);
+                    for (int end=i+2*counts[g];i<end;i+=2)
+                    {
+                        points[i]=c*xy[i]-s*xy[i+1];
+                        points[i+1]=s*xy[i]+c*xy[i+1];
+                    }
+                }
+                yield return (points,angles);
+            }
+        }
+
+        static (double c,double s) Basis(double angle)
+        {
+            if (angle==90) return (0,1);
+            double a=angle*Math.PI/180;
+            return (Math.Cos(a),Math.Sin(a));
+        }
+
+        internal static Layout SolveOriented(int method,int[] counts,double[] xy,int[] qty,
+            int[] rotations,Box[] stock,double gap,double margin,bool ordered,bool all,Func<bool> cancelled)
+        {
+            return SolveOriented(method,counts,xy,qty,rotations,stock,gap,margin,ordered,all,cancelled,out _);
+        }
+
+        internal static Layout SolveOriented(int method,int[] counts,double[] xy,int[] qty,
+            int[] rotations,Box[] stock,double gap,double margin,bool ordered,bool all,Func<bool> cancelled,
+            out Box[] selected)
+        {
+            Layout best=null;
+            Box[] winning=null;
+            double area=double.PositiveInfinity;
+            selected=null;
+            foreach (var (points,angles) in Orientations(counts,xy,rotations,stock[0],margin,all,cancelled))
+            {
+                var parts=Read(counts,points,qty,true);
+                if (parts==null || cancelled()) return null;
+                var turns=parts.Select(p=>rotations[p.Group]%4==0).ToArray();
+                if (method!=7)
+                {
+                    Evaluate(RectangularPacking.Solve((RectangularPacking.Method)method,parts,stock,
+                        gap,margin,turns,ordered,cancelled),parts,angles);
+                    continue;
+                }
+                Evaluate(Best(parts,stock,gap,margin,ordered),parts,angles);
+                // Mix orientations within one strip job, including separate
+                // copies of a single group. Keep the original pass on ties.
+                if (parts.Length<2 || !turns.Any(t=>t) || angles.Any(a=>a!=0)) continue;
+                for (int pass=0;pass<(all?4:2) && !cancelled();pass++)
+                {
+                    var mixed=(Box[])parts.Clone();
+                    var degrees=new double[parts.Length];
+                    for (int i=0;i<parts.Length;i++)
+                    {
+                        var p=parts[i];
+                        if (!turns[i] || p.W==p.H) continue;
+                        bool rotate=pass<2 ? (i%2==pass) : (p.Group%2==pass-2);
+                        if (!rotate) continue;
+                        mixed[i]=new Box{X=-p.Y-p.H,Y=p.X,W=p.H,H=p.W,Group=p.Group};
+                        degrees[i]=90;
+                    }
+                    if (!degrees.Any(d=>d!=0)) continue;
+                    var result=Best(mixed,stock,gap,margin,ordered);
+                    if (result!=null) result.Angle=degrees;
+                    Evaluate(result,mixed,angles);
+                }
+            }
+            selected=winning;
+            return best;
+
+            void Evaluate(Layout layout,Box[] parts,double[] angles)
+            {
+                if (layout==null) return;
+                if (layout.Angle==null) layout.Angle=new double[parts.Length];
+                double right=0,top=0;
+                int last=layout.Sheet.Max();
+                for (int i=0;i<parts.Length;i++)
+                {
+                    var p=parts[i];
+                    if (layout.Sheet[i]==last)
+                    {
+                        bool turn=method!=7 && layout.Angle[i]==90;
+                        right=Math.Max(right,layout.X[i]+(turn?-p.Y:p.X+p.W));
+                        top=Math.Max(top,layout.Y[i]+(turn?p.X+p.W:p.Y+p.H));
+                    }
+                    layout.Angle[i]=(layout.Angle[i]+angles[p.Group])%360;
+                }
+                if (best==null || last<best.Sheet.Max() || (last==best.Sheet.Max() && right*top<area-1e-8))
+                {
+                    best=layout;
+                    winning=parts;
+                    area=right*top;
+                }
+            }
         }
 
         // Keep the better complete layout. A tie keeps the column layout.

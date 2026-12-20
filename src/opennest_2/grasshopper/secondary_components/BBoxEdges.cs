@@ -14,7 +14,7 @@ namespace opennest_2
         public BBoxEdges()
           : base("Bounding Box Edges", "BBoxEdges",
               "Returns the two base edges and their lengths for an object's oriented bounding box.",
-               "Params", "OpenNest2") {
+               "OpenNest_IA", "Geometry") {
         }
 
         public override GH_Exposure Exposure => GH_Exposure.octonary;
@@ -79,6 +79,6 @@ namespace opennest_2
         /// <summary>
         /// Gets the unique ID for this component. Do not change this ID after release.
         /// </summary>
-        public override Guid ComponentGuid => new Guid("e47a4beb-a453-4915-90a7-a18adc13f91c"); 
+        public override Guid ComponentGuid => new Guid("4174b440-c587-4e64-9eb9-f5935ee768d9");
     }
 }

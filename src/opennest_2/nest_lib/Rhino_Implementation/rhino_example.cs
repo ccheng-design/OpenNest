@@ -105,7 +105,7 @@ namespace nest_lib
                         SvgNest.Config.rotation_limit = Math.Min(360.0f, (float)Math.Abs(parameters[i]));//create convex hulls
                         break;
                     case (2):
-                        SvgNest.Config.placementType = (PlacementTypeEnum)Math.Min(Math.Max((int)parameters[i], 0), (int)PlacementTypeEnum.shelf);
+                        SvgNest.Config.placementType = (PlacementTypeEnum)Math.Min(Math.Max((int)parameters[i], 0), (int)PlacementTypeEnum.hybridStrip);
                         break;
                     case (3):
                         SvgNest.Config.spacing = parameters[i];
@@ -166,7 +166,7 @@ namespace nest_lib
             ///////////////////////////////////////////////////////////////////////////////////
             //compute the nesting
             ///////////////////////////////////////////////////////////////////////////////////
-            run(this.max_iterations, this.max_time_in_seconds);
+            run_cpp(geometry);
 
             ///////////////////////////////////////////////////////////////////////////////////
             //get output (transform and sheets)
@@ -177,13 +177,6 @@ namespace nest_lib
 
 
 
-        private void run(int max_iterations, long max_time_in_seconds=0)
-        {
-            // The shared adapter dispatches managed packing methods before the native engine. (The managed C# SvgNest solver
-            // and its Engine="cs" switch were removed - the C# classes that remain are the
-            // data model / marshalling layer the native path shares.)
-            run_cpp();
-        }
 
         // Placed part outlines in the LAYOUT frame (same frame as context.Sheets / LiveSheets), built from
         // the current best placement. Pure geometry (Polyline/Transform) — safe off the UI thread. Called

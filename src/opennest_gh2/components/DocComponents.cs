@@ -13,11 +13,11 @@ namespace opennest_gh2.components
     // Components that read/write the active Rhino document. GH2 solves on a worker thread by default, so these
     // are marked UiSingleThreaded -> their Process runs on the UI thread where RhinoDoc.ActiveDoc is safe.
 
-    // Text: build text outlines as curves (GH1 ComponentText e47a4beb-a459-4915-90a7-a18adc56f33c).
-    [IoId("e47a4beb-a459-4915-90a7-a18adc56f33c")]
+    // Text: build text outlines as curves (GH1 ComponentText 4a968443-2933-4150-9eee-2dc238d1bea9).
+    [IoId("4a968443-2933-4150-9eee-2dc238d1bea9")]
     public class TextComponent : Component
     {
-        public TextComponent() : base(new Nomen("Text", "Text outlines as curves for laser/milling.", "OpenNest", "Util"))
+        public TextComponent() : base(new Nomen("Text", "Text outlines as curves for laser/milling.", "OpenNest_IA", "Util"))
         { Threading = ThreadingState.UiSingleThreaded; }
         public TextComponent(IReader reader) : base(reader) { }
         protected override Grasshopper2.UI.Icon.IIcon IconInternal => icons.SvgVectorIcon.Load("text.svg");
@@ -66,11 +66,11 @@ namespace opennest_gh2.components
         }
     }
 
-    // Transform Object: transform a referenced Rhino object in place (GH1 TransformGuid 3718d986-f4f1-40ee-4c0f-84ad2b4e1114).
-    [IoId("3718d986-f4f1-40ee-4c0f-84ad2b4e1114")]
+    // Transform Object: transform a referenced Rhino object in place (GH1 TransformGuid c154d421-f4dc-43c2-ae49-94a36e61d78e).
+    [IoId("c154d421-f4dc-43c2-ae49-94a36e61d78e")]
     public class TransformGuidComponent : Component
     {
-        public TransformGuidComponent() : base(new Nomen("Transform Object", "Transform a referenced Rhino object in place.", "OpenNest", "Util"))
+        public TransformGuidComponent() : base(new Nomen("Transform Object", "Transform a referenced Rhino object in place.", "OpenNest_IA", "Util"))
         { Threading = ThreadingState.UiSingleThreaded; }
         public TransformGuidComponent(IReader reader) : base(reader) { }
         protected override Grasshopper2.UI.Icon.IIcon IconInternal => icons.SvgVectorIcon.Load("transform_element_rhino.svg");
@@ -94,11 +94,11 @@ namespace opennest_gh2.components
         }
     }
 
-    // Rhino Objects: read referenced Rhino objects into planar Breps (GH1 RhinoObjects 3278ccf2-1258-4896-ae14-1b125e122bbd).
-    [IoId("3278ccf2-1258-4896-ae14-1b125e122bbd")]
+    // Rhino Objects: read referenced Rhino objects into planar Breps (GH1 RhinoObjects 037295af-369f-4fe3-ad32-f915686f9e04).
+    [IoId("037295af-369f-4fe3-ad32-f915686f9e04")]
     public class RhinoObjectsComponent : Component
     {
-        public RhinoObjectsComponent() : base(new Nomen("Rhino Objects", "Referenced Rhino objects -> planar Breps for nesting.", "OpenNest", "Util"))
+        public RhinoObjectsComponent() : base(new Nomen("Rhino Objects", "Referenced Rhino objects -> planar Breps for nesting.", "OpenNest_IA", "Util"))
         { Threading = ThreadingState.UiSingleThreaded; }
         public RhinoObjectsComponent(IReader reader) : base(reader) { }
         protected override Grasshopper2.UI.Icon.IIcon IconInternal => icons.SvgVectorIcon.Load("element_rhino.svg");
@@ -163,11 +163,11 @@ namespace opennest_gh2.components
         }
     }
 
-    // Unroll: unroll a developable Brep/mesh to flat, carrying curves/points (GH1 Unroll 3718d679-f4f1-10ee-4c0f-84ad2b4e7811).
-    [IoId("3718d679-f4f1-10ee-4c0f-84ad2b4e7811")]
+    // Unroll: unroll a developable Brep/mesh to flat, carrying curves/points (GH1 Unroll 8ea71658-f04e-4480-9c36-205a0c1c4971).
+    [IoId("8ea71658-f04e-4480-9c36-205a0c1c4971")]
     public class UnrollComponent : Component
     {
-        public UnrollComponent() : base(new Nomen("Unroll", "Unroll a developable Brep/mesh to flat.", "OpenNest", "Util"))
+        public UnrollComponent() : base(new Nomen("Unroll", "Unroll a developable Brep/mesh to flat.", "OpenNest_IA", "Util"))
         { Threading = ThreadingState.UiSingleThreaded; }
         public UnrollComponent(IReader reader) : base(reader) { }
         protected override Grasshopper2.UI.Icon.IIcon IconInternal => icons.SvgVectorIcon.Load("unroll.svg");

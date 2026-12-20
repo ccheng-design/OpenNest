@@ -13,7 +13,7 @@ namespace opennest_2
         public component_sheets()
           : base("Sheets", "Sheets",
             "Defines the sheets to nest onto (with optional holes) from closed polylines; supports gap, rows and copies.",
-             "Params", "OpenNest2")
+             "OpenNest_IA", "Inputs")
         {
         }
 
@@ -139,7 +139,7 @@ namespace opennest_2
 
         protected override System.Drawing.Bitmap Icon => Properties.Resources.sheet;
 
-        public override Guid ComponentGuid => new Guid("11E19CE6-E1A3-47B1-9A91-ECC987D1DFCA");
+        public override Guid ComponentGuid => new Guid("e13c8cb1-54bc-4556-913d-18d7ddeb0995");
 
         /////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
         ///Predefined Inputs and Groups

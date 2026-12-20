@@ -50,7 +50,7 @@ namespace NfpNest
     public static class NfpNestWrapper
     {
         // Bare name -> resolves to nfp_nest.dll on Windows and nfp_nest.dylib on macOS.
-        private const string LIBRARY_NAME = "nfp_nest";
+        private const string LIBRARY_NAME = "nfp_nest_ia";
 
         // NESTING ORDER | Ask the native library for its fixed-order mode.
         [DllImport(LIBRARY_NAME, CallingConvention = CallingConvention.Cdecl)]

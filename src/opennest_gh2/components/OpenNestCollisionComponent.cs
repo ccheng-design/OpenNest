@@ -8,7 +8,7 @@ using Grasshopper2.UI;
 using GrasshopperIO;
 using Rhino.Geometry;
 using nest_rhino_lib;
-using opennest_2;   // NpRun + NestOption (compiled into opennest_2.gha, bundled next to this .rhp)
+using opennest_2;   // NpRun + NestOption (compiled into OpenNest_IA.gha, bundled next to this .rhp)
 using opennest_gh2.attributes;
 
 namespace opennest_gh2.components
@@ -16,7 +16,7 @@ namespace opennest_gh2.components
     // GH2 port of the GH1 "OpenNestCollision" component (penetration-depth nesting, nest_physics.dll / np_nest).
     // Inputs match GH1 (Sheets, Geometry, Iterations); the eight options are drawn ON THE COMPONENT BODY by
     // NestAttributes (collapsible dropdown/type-in panel + Run button) using the exact GH1 NestOption model.
-    [IoId("c3d5f9b7-4a28-4e03-9b16-2d8c0a1e3b03")]
+    [IoId("06f6e05f-4a4f-4081-8540-7c0d4ad78297")]
     public class OpenNestCollisionComponent : NestComponentBase
     {
         // Serialize all native nest_physics solves across every OpenNestCollision instance (the C++ engine
@@ -28,7 +28,7 @@ namespace opennest_gh2.components
         private readonly List<NestOption> _options = BuildCollisionOptions();
 
         public OpenNestCollisionComponent()
-            : base(new Nomen("OpenNestCollision", "Penetration-depth nesting (nest_physics).", "OpenNest", "Nest")) { }
+            : base(new Nomen("OpenNest_IA Collision", "Penetration-depth nesting (nest_physics).", "OpenNest_IA", "Nest")) { }
 
         public OpenNestCollisionComponent(IReader reader) : base(reader) { }
 

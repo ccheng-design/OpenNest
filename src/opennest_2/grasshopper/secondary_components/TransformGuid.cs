@@ -9,7 +9,7 @@ namespace opennest_2
 {
     public class TransformGuid : GH_Component {
         public override Guid ComponentGuid {
-            get { return new Guid("3718d986-f4f1-40ee-4c0f-84ad2b4e1114"); }
+            get { return new Guid("c154d421-f4dc-43c2-ae49-94a36e61d78e"); }
         }
         public override GH_Exposure Exposure => GH_Exposure.octonary;
 
@@ -20,7 +20,7 @@ namespace opennest_2
             }
         }
 
-        public TransformGuid() : base("Transform Object", "TGuid", "Transforms a referenced Rhino object in place, keeping all of its properties.", "Params", "OpenNest2") {
+        public TransformGuid() : base("Transform Object", "TGuid", "Transforms a referenced Rhino object in place, keeping all of its properties.", "OpenNest_IA", "Objects") {
         }
 
         protected override void RegisterInputParams(GH_Component.GH_InputParamManager pManager) {

@@ -13,11 +13,11 @@ namespace opennest_gh2.components
 {
     // Pure-geometry utilities (no Rhino document access -> default threading is fine).
 
-    // Inscribed Circle: largest circle that fits inside the closed polylines (GH1 170bf094-b8b4-45fa-abb2-8799117c7e6d).
-    [IoId("170bf094-b8b4-45fa-abb2-8799117c7e6d")]
+    // Inscribed Circle: largest circle that fits inside the closed polylines (GH1 7da584fe-da13-4ec3-8657-aba92c6f54da).
+    [IoId("7da584fe-da13-4ec3-8657-aba92c6f54da")]
     public class InscribeCircleComponent : Component
     {
-        public InscribeCircleComponent() : base(new Nomen("Inscribed Circle", "Largest circle that fits inside closed polylines.", "OpenNest", "Util")) { }
+        public InscribeCircleComponent() : base(new Nomen("Inscribed Circle", "Largest circle that fits inside closed polylines.", "OpenNest_IA", "Util")) { }
         public InscribeCircleComponent(IReader reader) : base(reader) { }
         protected override Grasshopper2.UI.Icon.IIcon IconInternal => icons.SvgVectorIcon.Load("inscribe_circle.svg");
 
@@ -40,11 +40,11 @@ namespace opennest_gh2.components
         }
     }
 
-    // Region Slits: cut interlocking slits where planar regions meet (GH1 0FEEEACA-8F1F-4D7C-A24A-8E7DD21334A2).
-    [IoId("0feeeaca-8f1f-4d7c-a24a-8e7dd21334a2")]
+    // Region Slits: cut interlocking slits where planar regions meet (GH1 d767b85d-4107-41b5-8d67-1a84fe470771).
+    [IoId("d767b85d-4107-41b5-8d67-1a84fe470771")]
     public class RegionSlitsComponent : Component
     {
-        public RegionSlitsComponent() : base(new Nomen("Region Slits", "Cut interlocking slits where planar regions meet.", "OpenNest", "Util")) { }
+        public RegionSlitsComponent() : base(new Nomen("Region Slits", "Cut interlocking slits where planar regions meet.", "OpenNest_IA", "Util")) { }
         public RegionSlitsComponent(IReader reader) : base(reader) { }
         protected override Grasshopper2.UI.Icon.IIcon IconInternal => icons.SvgVectorIcon.Load("region_slits.svg");
 
@@ -91,11 +91,11 @@ namespace opennest_gh2.components
         }
     }
 
-    // Box Packing: pack 3D boxes into a container (GH1 BinPacking 9bcf7312-b1fb-4a6e-8b4e-5c213154771c).
-    [IoId("9bcf7312-b1fb-4a6e-8b4e-5c213154771c")]
+    // Box Packing: pack 3D boxes into a container (GH1 BinPacking 7ee011ee-569d-4e8c-86ae-31bd5719e76d).
+    [IoId("7ee011ee-569d-4e8c-86ae-31bd5719e76d")]
     public class BinPackingComponent : Component
     {
-        public BinPackingComponent() : base(new Nomen("Box Packing", "Pack 3D boxes into a container.", "OpenNest", "Util")) { }
+        public BinPackingComponent() : base(new Nomen("Box Packing", "Pack 3D boxes into a container.", "OpenNest_IA", "Util")) { }
         public BinPackingComponent(IReader reader) : base(reader) { }
         protected override Grasshopper2.UI.Icon.IIcon IconInternal => icons.SvgVectorIcon.Load("packing_boxes.svg");
 
@@ -199,11 +199,11 @@ namespace opennest_gh2.components
         }
     }
 
-    // Principal Component Analysis: edge-aligned oriented bounding box (GH1 PCA 170bf094-b8b4-45fa-abb2-8111117c7e6d).
-    [IoId("170bf094-b8b4-45fa-abb2-8111117c7e6d")]
+    // Principal Component Analysis: edge-aligned oriented bounding box (GH1 PCA 40087806-27af-4512-b89e-6a41e5f77da2).
+    [IoId("40087806-27af-4512-b89e-6a41e5f77da2")]
     public class PcaComponent : Component
     {
-        public PcaComponent() : base(new Nomen("Principal Component Analysis", "Edge-aligned oriented bounding box.", "OpenNest", "Util")) { }
+        public PcaComponent() : base(new Nomen("Principal Component Analysis", "Edge-aligned oriented bounding box.", "OpenNest_IA", "Util")) { }
         public PcaComponent(IReader reader) : base(reader) { }
         protected override Grasshopper2.UI.Icon.IIcon IconInternal => icons.SvgVectorIcon.Load("pca.svg");
 

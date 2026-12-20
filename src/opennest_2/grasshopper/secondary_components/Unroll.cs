@@ -9,7 +9,7 @@ namespace opennest_2
 {
     public class Unroll : GH_Component {
         public override Guid ComponentGuid {
-            get { return new Guid("3718d679-f4f1-10ee-4c0f-84ad2b4e7811"); }
+            get { return new Guid("8ea71658-f04e-4480-9c36-205a0c1c4971"); }
         }
         public override GH_Exposure Exposure => GH_Exposure.octonary;
 
@@ -20,7 +20,7 @@ namespace opennest_2
             }
         }
 
-        public Unroll() : base("Unroll", "Unroll", "Unrolls a developable Brep or mesh to flat, carrying along its curves, points and text.", "Params", "OpenNest2") {
+        public Unroll() : base("Unroll", "Unroll", "Unrolls a developable Brep or mesh to flat, carrying along its curves, points and text.", "OpenNest_IA", "Geometry") {
         }
 
         protected override void RegisterInputParams(GH_Component.GH_InputParamManager pManager) {

@@ -26,12 +26,12 @@ namespace opennest_2
         public component_simplify()
             : base("Simplify", "Simplify",
                 "Reduces a closed curve's vertex count, auto-offsetting outward just enough that the original stays inside - so nested parts never overlap.",
-                "Params", "OpenNest2")
+                "OpenNest_IA", "Geometry")
         {
         }
 
         public override GH_Exposure Exposure => GH_Exposure.octonary;
-        public override Guid ComponentGuid => new Guid("7B1E2C44-9A3D-4E57-B6C1-0E9F2A8D4C31");
+        public override Guid ComponentGuid => new Guid("85bad845-a34d-4019-b2a6-fd375511776a");
         protected override System.Drawing.Bitmap Icon => Properties.Resources.simplify;
 
         protected override void RegisterInputParams(GH_Component.GH_InputParamManager pManager)

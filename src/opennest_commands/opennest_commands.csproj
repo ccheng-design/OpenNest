@@ -24,7 +24,8 @@
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
     <GenerateAssemblyInfo>true</GenerateAssemblyInfo>
     <Version>2.59.0</Version>
-    <Title>OpenNest Commands</Title>
+    <AssemblyName>OpenNest_IA_Commands</AssemblyName>
+    <Title>OpenNest_IA Commands</Title>
   </PropertyGroup>
 
   <!-- Rhino 9 build (net8): RhinoCommon 9 directly (command plug-ins only need RhinoCommon, not Grasshopper);
@@ -40,7 +41,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <!-- Reuse opennest_2's public nesting types. Private=false: do NOT copy opennest_2.gha into this
+    <!-- Reuse opennest_2's public nesting types. Private=false: do NOT copy OpenNest_IA.gha into this
          .rhp's output — Yak installs both files into one folder and the .gha is loaded by Grasshopper.
          (net8 referencing opennest_2's net7 build is fine — same as opennest_gh2.) -->
     <ProjectReference Include="..\opennest_2\opennest_2.csproj" Private="false" />

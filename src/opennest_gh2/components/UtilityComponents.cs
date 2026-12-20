@@ -10,10 +10,10 @@ using Rhino.Geometry;
 namespace opennest_gh2.components
 {
     // Project to Plane: project a curve to its best-fit plane.
-    [IoId("3278ccf2-1258-1478-ae14-1b125e166bbd")]
+    [IoId("793e94da-50e4-44c7-a53f-d6ab5a3b1718")]
     public class ProjectComponent : Component
     {
-        public ProjectComponent() : base(new Nomen("Project to Plane", "Project a polyline onto its best-fit plane.", "OpenNest", "Util")) { }
+        public ProjectComponent() : base(new Nomen("Project to Plane", "Project a polyline onto its best-fit plane.", "OpenNest_IA", "Util")) { }
         public ProjectComponent(IReader reader) : base(reader) { }
         protected override Grasshopper2.UI.Icon.IIcon IconInternal => icons.SvgVectorIcon.Load("project.svg");
 

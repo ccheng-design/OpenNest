@@ -12,11 +12,11 @@ namespace opennest_gh2.components
 {
     // GH2 port of GH1 "OpenNest1" (raw-input NFP). Synchronous v1: takes closed curves for sheets + parts,
     // builds nest_sheets/nest_geo, runs nest_lib.rhino_example, and outputs placed geometry/transforms.
-    [IoId("30400898-3a5a-434f-a703-864b9309d79e")]
+    [IoId("527dee37-caf6-40eb-9abc-c3575b7267ac")]
     public class OpenNest1Component : Component
     {
         private static readonly object s_engineLock = new object();   // serialize the process-global nfp engine
-        public OpenNest1Component() : base(new Nomen("OpenNest1", "No-fit-polygon nesting from raw closed curves.", "OpenNest", "Nest"))
+        public OpenNest1Component() : base(new Nomen("OpenNest_IA Classic", "No-fit-polygon nesting from raw closed curves.", "OpenNest_IA", "Nest"))
         {
             Threading = ThreadingState.SingleThreaded;
         }

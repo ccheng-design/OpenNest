@@ -9,7 +9,7 @@ namespace opennest_gh2.upgraders
 
     public sealed class PcaUpgrader : IUpgradeGh1Component
     {
-        public Guid Grasshopper1Id => new Guid("170bf094-b8b4-45fa-abb2-8111117c7e6d");
+        public Guid Grasshopper1Id => new Guid("40087806-27af-4512-b89e-6a41e5f77da2");
         public IDocumentObject Upgrade(IGH_Component c)
         {
             var g = new PcaComponent();
@@ -22,7 +22,7 @@ namespace opennest_gh2.upgraders
 
     public sealed class InscribeCircleUpgrader : IUpgradeGh1Component
     {
-        public Guid Grasshopper1Id => new Guid("170bf094-b8b4-45fa-abb2-8799117c7e6d");
+        public Guid Grasshopper1Id => new Guid("7da584fe-da13-4ec3-8657-aba92c6f54da");
         public IDocumentObject Upgrade(IGH_Component c)
         {
             var g = new InscribeCircleComponent();
@@ -35,7 +35,7 @@ namespace opennest_gh2.upgraders
 
     public sealed class RegionSlitsUpgrader : IUpgradeGh1Component
     {
-        public Guid Grasshopper1Id => new Guid("0feeeaca-8f1f-4d7c-a24a-8e7dd21334a2");
+        public Guid Grasshopper1Id => new Guid("d767b85d-4107-41b5-8d67-1a84fe470771");
         public IDocumentObject Upgrade(IGH_Component c)
         {
             var g = new RegionSlitsComponent();
@@ -48,7 +48,7 @@ namespace opennest_gh2.upgraders
 
     public sealed class TextUpgrader : IUpgradeGh1Component
     {
-        public Guid Grasshopper1Id => new Guid("e47a4beb-a459-4915-90a7-a18adc56f33c");
+        public Guid Grasshopper1Id => new Guid("4a968443-2933-4150-9eee-2dc238d1bea9");
         public IDocumentObject Upgrade(IGH_Component c)
         {
             var g = new TextComponent();
@@ -61,7 +61,7 @@ namespace opennest_gh2.upgraders
 
     public sealed class TransformGuidUpgrader : IUpgradeGh1Component
     {
-        public Guid Grasshopper1Id => new Guid("3718d986-f4f1-40ee-4c0f-84ad2b4e1114");
+        public Guid Grasshopper1Id => new Guid("c154d421-f4dc-43c2-ae49-94a36e61d78e");
         public IDocumentObject Upgrade(IGH_Component c)
         {
             var g = new TransformGuidComponent();
@@ -73,7 +73,7 @@ namespace opennest_gh2.upgraders
 
     public sealed class RhinoObjectsUpgrader : IUpgradeGh1Component
     {
-        public Guid Grasshopper1Id => new Guid("3278ccf2-1258-4896-ae14-1b125e122bbd");
+        public Guid Grasshopper1Id => new Guid("037295af-369f-4fe3-ad32-f915686f9e04");
         public IDocumentObject Upgrade(IGH_Component c)
         {
             var g = new RhinoObjectsComponent();
@@ -86,7 +86,7 @@ namespace opennest_gh2.upgraders
 
     public sealed class UnrollUpgrader : IUpgradeGh1Component
     {
-        public Guid Grasshopper1Id => new Guid("3718d679-f4f1-10ee-4c0f-84ad2b4e7811");
+        public Guid Grasshopper1Id => new Guid("8ea71658-f04e-4480-9c36-205a0c1c4971");
         public IDocumentObject Upgrade(IGH_Component c)
         {
             var g = new UnrollComponent();
@@ -100,7 +100,7 @@ namespace opennest_gh2.upgraders
 
     public sealed class BinPackingUpgrader : IUpgradeGh1Component
     {
-        public Guid Grasshopper1Id => new Guid("9bcf7312-b1fb-4a6e-8b4e-5c213154771c");
+        public Guid Grasshopper1Id => new Guid("7ee011ee-569d-4e8c-86ae-31bd5719e76d");
         public IDocumentObject Upgrade(IGH_Component c)
         {
             var g = new BinPackingComponent();
@@ -113,7 +113,7 @@ namespace opennest_gh2.upgraders
 
     public sealed class GeometryRhinoUpgrader : IUpgradeGh1Component
     {
-        public Guid Grasshopper1Id => new Guid("d5a8325a-5bf3-45a2-8c32-1a54a5d1a10e");
+        public Guid Grasshopper1Id => new Guid("87276d4c-c858-4846-9f5e-9cfbc77eb48d");
         public IDocumentObject Upgrade(IGH_Component c)
         {
             var g = new GeometryRhinoComponent();
@@ -128,7 +128,7 @@ namespace opennest_gh2.upgraders
 
     public sealed class SimplifyUpgrader : IUpgradeGh1Component
     {
-        public Guid Grasshopper1Id => new Guid("7b1e2c44-9a3d-4e57-b6c1-0e9f2a8d4c31");
+        public Guid Grasshopper1Id => new Guid("85bad845-a34d-4019-b2a6-fd375511776a");
         public IDocumentObject Upgrade(IGH_Component c)
         {
             var g = new SimplifyComponent();
@@ -141,7 +141,7 @@ namespace opennest_gh2.upgraders
 
     public sealed class PackUpgrader : IUpgradeGh1Component
     {
-        public Guid Grasshopper1Id => new Guid("3278ccf2-7220-1478-ae14-1b111e786bbd");
+        public Guid Grasshopper1Id => new Guid("fb51013c-2ed7-4f56-8580-0f88099dc9b1");
         public IDocumentObject Upgrade(IGH_Component c)
         {
             var g = new PackComponent();

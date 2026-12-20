@@ -20,7 +20,7 @@ namespace opennest_2
         public component_geo_merge()
           : base("Merge", "Merge",
             "Combines two OpenNest Geometry streams into one.",
-             "Params", "OpenNest2")
+             "OpenNest_IA", "Inputs")
         {
         }
 
@@ -65,7 +65,7 @@ namespace opennest_2
 
         protected override System.Drawing.Bitmap Icon => Properties.Resources.merge;
 
-        public override Guid ComponentGuid => new Guid("8EB83827-EB1D-457E-A45E-A29A241D314D");
+        public override Guid ComponentGuid => new Guid("c2806c30-8c37-4bcd-ba56-8cddf3f4c388");
 
         //////////////////////////////////////////////////////////////////////////////////////////ZoomableComponent
 

@@ -11,11 +11,11 @@ namespace opennest_gh2.components
 {
     // GH2 port of the GH1 "Sheets" component. Builds an OpenNest nest_sheets from closed sheet outline
     // curves (one sheet per curve in v1) and arrays copies. Reuses nest_sheets verbatim.
-    [IoId("7a1e9c20-1d44-4b8f-9c33-2e6a5b0d1f01")]
+    [IoId("97427825-135a-4f3f-9216-6af134a585c4")]
     public class SheetsComponent : Component
     {
         public SheetsComponent()
-            : base(new Nomen("Sheets", "Define nesting sheets from closed outline curves", "OpenNest", "Input")) { }
+            : base(new Nomen("Sheets", "Define nesting sheets from closed outline curves", "OpenNest_IA", "Input")) { }
 
         public SheetsComponent(IReader reader) : base(reader) { }
 

@@ -56,9 +56,9 @@ jobs:
         run: |
           set -e
           mkdir -p mac_out
-          cp src/opennest_cpp/build/nfp_nest.dylib          mac_out/
-          cp src/nest_physics_cpp/build/nest_physics.dylib  mac_out/
-          cp src/nest_spectral_cpp/build/nest_spectral.dylib mac_out/
+          cp src/opennest_cpp/build/nfp_nest.dylib          mac_out/nfp_nest_ia.dylib
+          cp src/nest_physics_cpp/build/nest_physics.dylib  mac_out/nest_physics_ia.dylib
+          cp src/nest_spectral_cpp/build/nest_spectral.dylib mac_out/nest_spectral_ia.dylib
           for f in mac_out/*.dylib; do echo "== $f =="; lipo -archs "$f"; done
 
       - uses: actions/upload-artifact@v4
@@ -98,7 +98,7 @@ jobs:
           $base = [version]"$($Matches[1]).$($Matches[2]).$($Matches[3])"
           # Never publish a duplicate: start from the HIGHER of the committed manifest and the version already
           # live on Yak for EITHER package (a prior run can push to Yak but fail to commit the bump after a race).
-          foreach ($pkg in @("opennest")) {
+          foreach ($pkg in @("opennest_ia")) {
             try {
               $y = (Invoke-RestMethod -Uri "https://yak.rhino3d.com/packages/$pkg" -TimeoutSec 20).version
               if ($y -match '([0-9]+)\.([0-9]+)\.([0-9]+)') {
@@ -126,30 +126,30 @@ jobs:
           dotnet-version: '8.0.x'
 
       # ---- 3) Build the three native engines FROM SOURCE (Windows x64) ----
-      - name: Build nfp_nest.dll
+      - name: Build nfp_nest_ia.dll
         run: |
           cmake -S src/opennest_cpp -B src/opennest_cpp/build -A x64
           cmake --build src/opennest_cpp/build --config Release --target nfp_nest
 
-      - name: Build nest_physics.dll
+      - name: Build nest_physics_ia.dll
         run: |
           cmake -S src/nest_physics_cpp -B src/nest_physics_cpp/build -A x64
           cmake --build src/nest_physics_cpp/build --config Release --target nest_physics
 
-      - name: Build nest_spectral.dll
+      - name: Build nest_spectral_ia.dll
         run: |
           cmake -S src/nest_spectral_cpp -B src/nest_spectral_cpp/build -A x64
           cmake --build src/nest_spectral_cpp/build --config Release --target nest_spectral
 
       # ---- 4) Build the plugin (all TFMs); PostBuild copies the Windows DLLs next to each .gha ----
-      - name: Build opennest_2.gha
+      - name: Build OpenNest_IA.gha
         run: dotnet build src/opennest_2/opennest_2.csproj -c Release
 
       # ---- 4b) Build the Rhino COMMAND plug-in (.rhp). A .gha cannot expose Rhino commands, so the
       #          OpenNest2 / OpenNestCollision commands ship as a SEPARATE .rhp that reuses opennest_2's
       #          code (project reference) and is dropped into the SAME Yak folder below, so one install
       #          delivers both the Grasshopper components and the Rhino commands. ----
-      - name: Build opennest_commands.rhp
+      - name: Build OpenNest_IA_Commands.rhp
         run: dotnet build src/opennest_commands/opennest_commands.csproj -c Release
 
       # ---- 4c) Build the Grasshopper 2 plug-in (.rhp) for RHINO 9 (net8.0-windows + net8.0). It compiles
@@ -160,7 +160,7 @@ jobs:
       #          error: the GH2 SDK is still WIP — never let a GH2 hiccup block the proven GH1 + commands
       #          release; the staging steps guard on the .rhp existing (no .rhp => no grasshopper2/ subfolder,
       #          main OpenNest still ships). ----
-      - name: Build opennest_gh2.rhp (Grasshopper 2, Rhino 9)
+      - name: Build OpenNest_IA_GH2.rhp (Grasshopper 2, Rhino 9)
         continue-on-error: true
         run: dotnet build src/opennest_gh2/opennest_gh2.csproj -c Release
 
@@ -216,7 +216,7 @@ jobs:
       #             against RhinoCommon 8), so a net48/ folder here would ship a .rhp Rhino 9 refuses to load.
       #           * rh8-mac / rh9-mac — macOS has no .NET Framework at all; Rhino 8/9 for Mac are .NET Core
       #             only, so there is no second runtime to target. ----
-      - name: Build OpenNest Yak packages (R8+R9, win+mac)
+      - name: Build OpenNest_IA Yak packages (R8+R9, win+mac)
         shell: pwsh
         run: |
           $yak = "$env:GITHUB_WORKSPACE/yak.exe"
@@ -227,28 +227,28 @@ jobs:
           # dependencies its TFM needs, the three native engines, and the Rhino command .rhp. Called once for a
           # flat package, once per framework folder for a multi-targeted one.
           function Add-Payload($dest, $ghaDir, $cmdDir, $useDylibs) {
-            if (-not (Test-Path "$ghaDir/opennest_2.gha"))         { throw "missing $ghaDir/opennest_2.gha - did the opennest_2 build cover this TFM?" }
-            if (-not (Test-Path "$cmdDir/opennest_commands.rhp"))  { throw "missing $cmdDir/opennest_commands.rhp" }
+            if (-not (Test-Path "$ghaDir/OpenNest_IA.gha"))         { throw "missing $ghaDir/OpenNest_IA.gha - did the opennest_2 build cover this TFM?" }
+            if (-not (Test-Path "$cmdDir/OpenNest_IA_Commands.rhp"))  { throw "missing $cmdDir/OpenNest_IA_Commands.rhp" }
             New-Item -ItemType Directory -Force $dest | Out-Null
             # GH1 payload (managed deps included). On mac, drop the Windows-native DLLs the PostBuild copied in
             # and ship the universal dylibs instead.
             Copy-Item "$ghaDir/*" $dest -Recurse -Force
             if ($useDylibs) {
-              Remove-Item "$dest/nfp_nest.dll","$dest/nest_physics.dll","$dest/nest_spectral.dll" -Force -ErrorAction SilentlyContinue
+              Remove-Item "$dest/nfp_nest_ia.dll","$dest/nest_physics_ia.dll","$dest/nest_spectral_ia.dll" -Force -ErrorAction SilentlyContinue
               Copy-Item "mac_dylibs/*.dylib" $dest -Force
             }
             # Rhino command — net7/RC8 for the rh8 package, net8/RC9 for the rh9 package (runtimeconfig.json
-            # must be present for the .NET plug-in to start). It resolves opennest_2.gha out of its OWN folder
+            # must be present for the .NET plug-in to start). It resolves OpenNest_IA.gha out of its OWN folder
             # (OpenNestCommandPlugIn.ResolveOpenNest2 uses Assembly.Location), so .rhp and .gha must stay side
             # by side — which is why a multi-targeted package repeats BOTH in every framework folder.
-            Copy-Item "$cmdDir/opennest_commands.rhp" $dest -Force
-            Copy-Item "$cmdDir/opennest_commands.deps.json" $dest -Force -ErrorAction SilentlyContinue
-            Copy-Item "$cmdDir/opennest_commands.runtimeconfig.json" $dest -Force -ErrorAction SilentlyContinue
+            Copy-Item "$cmdDir/OpenNest_IA_Commands.rhp" $dest -Force
+            Copy-Item "$cmdDir/OpenNest_IA_Commands.deps.json" $dest -Force -ErrorAction SilentlyContinue
+            Copy-Item "$cmdDir/OpenNest_IA_Commands.runtimeconfig.json" $dest -Force -ErrorAction SilentlyContinue
             # The engines arrive via opennest_2's PostBuild copy, which runs per-TFM into each $(TargetDir).
             # A missing one is silently skipped there (Exists guard), and the P/Invokes would then throw
             # DllNotFoundException in Rhino — fail the release here instead.
             $ext = if ($useDylibs) { "dylib" } else { "dll" }
-            foreach ($e in @("nfp_nest", "nest_physics", "nest_spectral")) {
+            foreach ($e in @("nfp_nest_ia", "nest_physics_ia", "nest_spectral_ia")) {
               if (-not (Test-Path "$dest/$e.$ext")) { throw "missing $dest/$e.$ext - the native engine never reached the package" }
             }
             # Record what this payload was built FROM so step 7 can diff the staged inputs against the files
@@ -283,14 +283,14 @@ jobs:
             # GH2 manual-load subfolder: the net8 (portable) .rhp + GH1 payload + engines beside it. Stays at
             # the package ROOT in both layouts — "grasshopper2" is not a framework folder name, so Rhino never
             # mistakes it for one (and never auto-loads it).
-            if (Test-Path "src/opennest_gh2/bin/Release/net8.0/opennest_gh2.rhp") {
+            if (Test-Path "src/opennest_gh2/bin/Release/net8.0/OpenNest_IA_GH2.rhp") {
               $g2 = "$stage/grasshopper2"; New-Item -ItemType Directory -Force $g2 | Out-Null
-              Copy-Item "src/opennest_gh2/bin/Release/net8.0/opennest_gh2.rhp" $g2 -Force
-              Copy-Item "src/opennest_gh2/bin/Release/net8.0/opennest_gh2.deps.json" $g2 -Force -ErrorAction SilentlyContinue
-              Copy-Item "src/opennest_gh2/bin/Release/net8.0/opennest_gh2.runtimeconfig.json" $g2 -Force -ErrorAction SilentlyContinue
-              Copy-Item "$ghaDir/opennest_2.gha" $g2 -Force
+              Copy-Item "src/opennest_gh2/bin/Release/net8.0/OpenNest_IA_GH2.rhp" $g2 -Force
+              Copy-Item "src/opennest_gh2/bin/Release/net8.0/OpenNest_IA_GH2.deps.json" $g2 -Force -ErrorAction SilentlyContinue
+              Copy-Item "src/opennest_gh2/bin/Release/net8.0/OpenNest_IA_GH2.runtimeconfig.json" $g2 -Force -ErrorAction SilentlyContinue
+              Copy-Item "$ghaDir/OpenNest_IA.gha" $g2 -Force
               if ($useDylibs) { Copy-Item "mac_dylibs/*.dylib" $g2 -Force }
-              else { Copy-Item "$ghaDir/nest_physics.dll" $g2 -Force; Copy-Item "$ghaDir/nfp_nest.dll" $g2 -Force; Copy-Item "$ghaDir/nest_spectral.dll" $g2 -Force }
+              else { Copy-Item "$ghaDir/nest_physics_ia.dll" $g2 -Force; Copy-Item "$ghaDir/nfp_nest_ia.dll" $g2 -Force; Copy-Item "$ghaDir/nest_spectral_ia.dll" $g2 -Force }
               Copy-Item "grasshopper_plugin/GRASSHOPPER2_INSTALL.txt" $g2 -Force -ErrorAction SilentlyContinue
             }
             # manifest.yml MUST sit at the root, outside the framework folders (McNeel: "the manifest.yml must
@@ -311,7 +311,7 @@ jobs:
             }
             Get-ChildItem "$stage/*.yak" | Select-Object Name
           }
-          if (-not (Test-Path "src/opennest_gh2/bin/Release/net8.0/opennest_gh2.rhp")) { Write-Host "WARNING: GH2 .rhp missing - packages will ship without the grasshopper2/ subfolder." }
+          if (-not (Test-Path "src/opennest_gh2/bin/Release/net8.0/OpenNest_IA_GH2.rhp")) { Write-Host "WARNING: GH2 .rhp missing - packages will ship without the grasshopper2/ subfolder." }
           Build-Pkg "yak_win_rh8" "win" "rh8_0" "src/opennest_2/bin/Release/net7.0-windows" "src/opennest_commands/bin/Release/net7.0-windows" "grasshopper_plugin/opennest_win" $false "src/opennest_2/bin/Release/net48" "src/opennest_commands/bin/Release/net48"
           Build-Pkg "yak_win_rh9" "win" "rh9_0" "src/opennest_2/bin/Release/net7.0-windows" "src/opennest_commands/bin/Release/net8.0-windows" "grasshopper_plugin/opennest_win" $false
           Build-Pkg "yak_mac_rh8" "mac" "rh8_0" "src/opennest_2/bin/Release/net7.0"         "src/opennest_commands/bin/Release/net7.0"         "grasshopper_plugin/opennest_mac" $true
@@ -334,7 +334,7 @@ jobs:
       #
       #         WHAT CHANGED BETWEEN THEM. 0.12.14 inspects the package ROOT only. 0.15.2 RECURSES: given
       #         the multi-targeted rh8-win tree (empty root by design) it prints "Inspecting content:
-      #         opennest_commands.rhp", i.e. it reaches inside net48/ or net7.0/, where 0.12.14 printed
+      #         OpenNest_IA_Commands.rhp", i.e. it reaches inside net48/ or net7.0/, where 0.12.14 printed
       #         "WARNING: No files found that could be inspected". Two consequences, and only one of them
       #         matters:
       #           * DISTRIBUTION TAG — 0.15.2 now derives it from the .rhp it found, so the packages come
@@ -347,16 +347,16 @@ jobs:
       #             of the staged manifest, the multi-targeted rh8-win package ships `keywords: []` under
       #             BOTH 0.12.14 and 0.15.2, exit code 0 either way — CI would go green shipping it.
       #             (The flat packages do get one, but never the right pair: 0.12.14 adds only the
-      #             assembly-guid fallback 73f7a328, 0.15.2 adds only GH_AssemblyInfo's 69663e7d.)
+      #             assembly-guid fallback cf44a296, 0.15.2 adds only GH_AssemblyInfo's 1322e1d4.)
       #
       #         WHY THE HAND-DECLARED KEYWORDS STAY. Grasshopper's Package Restore (developer.rhino3d.com
       #         "Package Restore in Grasshopper") matches a missing component to a package by plug-in NAME
-      #         first, then plug-in ID; our name never matches ("opennest_2" vs package "OpenNest"), so the
+      #         first, then plug-in ID; our package and assembly names match ("OpenNest_IA"), so the
       #         id keyword is the ONLY restore path — and rh8-win, the one that ships `keywords: []`, is the
       #         distribution most Windows users install. Declaring them in grasshopper_plugin/*/manifest.yml
       #         is version-independent (both yaks preserve author-supplied keywords verbatim and neither adds
       #         a duplicate of one already present — verified in all four packages, both versions) and it is
-      #         the only way to carry 69663e7d, the id Grasshopper actually persists in documents, into the
+      #         the only way to carry 1322e1d4, the id Grasshopper actually persists in documents, into the
       #         multi-targeted package at all. This step is what makes their loss loud: with the keywords
       #         stripped it throws on the first package under both yak versions.
       #
@@ -370,8 +370,8 @@ jobs:
           # ============================ WHY THIS STEP EXISTS ============================
           # PART 1 - FRAMEWORK PAYLOADS. Up to and including v2.93.0.0 the rh8-win package shipped ONE
           # payload, the .NET Core one, in a flat root: unzipping opennest-2.93.0-rh8_0-win.yak gives
-          # opennest_2.gha + opennest_2.runtimeconfig.json ("tfm": "net7.0") and NO net48/ folder, and both
-          # opennest_2.gha and opennest_commands.rhp carry TargetFrameworkAttribute ".NETCoreApp,Version=v7.0".
+          # OpenNest_IA.gha + OpenNest_IA.runtimeconfig.json ("tfm": "net7.0") and NO net48/ folder, and both
+          # OpenNest_IA.gha and OpenNest_IA_Commands.rhp carry TargetFrameworkAttribute ".NETCoreApp,Version=v7.0".
           # A Rhino 8 Windows user left on the .NET Framework runtime therefore had nothing loadable in the
           # package, the components never appeared, and the only way out was _SetDotNetRuntime -> .NET Core.
           # Nothing failed while producing that package: every step was green. Step 6 now stages net48/ +
@@ -390,7 +390,7 @@ jobs:
           #
           #         WHAT CHANGED BETWEEN THEM. 0.12.14 inspects the package ROOT only. 0.15.2 RECURSES: given
           #         the multi-targeted rh8-win tree (empty root by design) it prints "Inspecting content:
-          #         opennest_commands.rhp", i.e. it reaches inside net48/ or net7.0/, where 0.12.14 printed
+          #         OpenNest_IA_Commands.rhp", i.e. it reaches inside net48/ or net7.0/, where 0.12.14 printed
           #         "WARNING: No files found that could be inspected". Two consequences, and only one of them
           #         matters:
           #           * DISTRIBUTION TAG — 0.15.2 now derives it from the .rhp it found, so the packages come
@@ -403,16 +403,16 @@ jobs:
           #             of the staged manifest, the multi-targeted rh8-win package ships `keywords: []` under
           #             BOTH 0.12.14 and 0.15.2, exit code 0 either way — CI would go green shipping it.
           #             (The flat packages do get one, but never the right pair: 0.12.14 adds only the
-          #             assembly-guid fallback 73f7a328, 0.15.2 adds only GH_AssemblyInfo's 69663e7d.)
+          #             assembly-guid fallback cf44a296, 0.15.2 adds only GH_AssemblyInfo's 1322e1d4.)
           #
           #         WHY THE HAND-DECLARED KEYWORDS STAY. Grasshopper's Package Restore (developer.rhino3d.com
           #         "Package Restore in Grasshopper") matches a missing component to a package by plug-in NAME
-          #         first, then plug-in ID; our name never matches ("opennest_2" vs package "OpenNest"), so the
+          #         first, then plug-in ID; our package and assembly names match ("OpenNest_IA"), so the
           #         id keyword is the ONLY restore path — and rh8-win, the one that ships `keywords: []`, is the
           #         distribution most Windows users install. Declaring them in grasshopper_plugin/*/manifest.yml
           #         is version-independent (both yaks preserve author-supplied keywords verbatim and neither adds
           #         a duplicate of one already present — verified in all four packages, both versions) and it is
-          #         the only way to carry 69663e7d, the id Grasshopper actually persists in documents, into the
+          #         the only way to carry 1322e1d4, the id Grasshopper actually persists in documents, into the
           #         multi-targeted package at all. This step is what makes their loss loud: with the keywords
           #         stripped it throws on the first package under both yak versions.
           #
@@ -434,7 +434,7 @@ jobs:
           #                   for Windows"); there is no second runtime to target on macOS. ----
           $mustMultiTarget = @{ "yak_win_rh8" = @("net48", "net7.0") }
           # Without these a framework folder is not a payload, just a folder.
-          $requiredPayload = @("opennest_2.gha", "opennest_commands.rhp")
+          $requiredPayload = @("OpenNest_IA.gha", "OpenNest_IA_Commands.rhp")
           # .NET Framework 4.8 ships none of these in the GAC, and Grasshopper's LoadFrom of the .gha probes
           # only the .gha's own directory for them. Missing => FileNotFoundException/TypeLoadException the
           # instant Grasshopper touches the assembly, i.e. exactly the "installs but no components" report we
@@ -471,11 +471,11 @@ jobs:
           $layoutJson = ConvertFrom-Json (Get-Content "pkg_layout.json" -Raw)
           $layout = @($layoutJson)
 
-          # 69663e7d = opennest_2Info.Id — the id Grasshopper writes into every saved document (Library/Id,
+          # 1322e1d4 = opennest_2Info.Id — the id Grasshopper writes into every saved document (Library/Id,
           #            and each object's "Lib") and therefore the one restore searches for.
-          # 73f7a328 = the assembly-guid fallback yak derives when it cannot load GH_AssemblyInfo out of a
+          # cf44a296 = the assembly-guid fallback yak derives when it cannot load GH_AssemblyInfo out of a
           #            .NET Core .gha; every published OpenNest version carries it, so keep it resolvable.
-          $required = @("guid:69663e7d-f412-4b90-ba83-520c906eaeec", "guid:73f7a328-a594-3f93-c813-5f3cfb67e447")
+          $required = @("guid:1322e1d4-0485-4289-8754-63864456db40", "guid:cf44a296-7942-4a91-ba36-b1fdf4149515")
           $yaks = @(Get-ChildItem yak_win_rh8/*.yak, yak_win_rh9/*.yak, yak_mac_rh8/*.yak, yak_mac_rh9/*.yak -ErrorAction SilentlyContinue)
           if ($yaks.Count -ne 4) { throw "expected 4 .yak packages (rh8/rh9 x win/mac), found $($yaks.Count)" }
           foreach ($y in $yaks) {
@@ -525,31 +525,31 @@ jobs:
               foreach ($f in $requiredPayload) {
                 if (-not (Test-Path "$dir/$f")) { throw "$label is not a loadable payload - missing $f" }
               }
-              foreach ($e in @("nfp_nest", "nest_physics", "nest_spectral")) {
+              foreach ($e in @("nfp_nest_ia", "nest_physics_ia", "nest_spectral_ia")) {
                 if (-not (Test-Path "$dir/$e.$($p.native)")) { throw "$label is missing native engine $e.$($p.native) - the P/Invokes would throw DllNotFoundException in Rhino" }
               }
               # Runtime identity. Two independent signals, so a copy/paste slip that stages the SAME .NET Core
               # build into both folders cannot pass: the assembly's own TargetFrameworkAttribute, and whether
               # the SDK emitted a runtimeconfig.json (a .NET Core artefact - net48 never has one).
-              $tfm    = Get-AssemblyTfm "$dir/opennest_2.gha"
-              $hasCfg = Test-Path "$dir/opennest_2.runtimeconfig.json"
+              $tfm    = Get-AssemblyTfm "$dir/OpenNest_IA.gha"
+              $hasCfg = Test-Path "$dir/OpenNest_IA.runtimeconfig.json"
               if ($p.folder -eq "net48") {
-                if ($tfm -notmatch '^\.NETFramework,Version=v4\.') { throw "$label/opennest_2.gha targets '$tfm', not .NET Framework - a .NET Core .gha cannot load under the .NET Framework runtime, so this folder is dead weight" }
-                if ($hasCfg) { throw "$label has opennest_2.runtimeconfig.json - that is a .NET Core build wearing a net48 folder name" }
+                if ($tfm -notmatch '^\.NETFramework,Version=v4\.') { throw "$label/OpenNest_IA.gha targets '$tfm', not .NET Framework - a .NET Core .gha cannot load under the .NET Framework runtime, so this folder is dead weight" }
+                if ($hasCfg) { throw "$label has OpenNest_IA.runtimeconfig.json - that is a .NET Core build wearing a net48 folder name" }
                 foreach ($d in $requiredNetfxDeps) {
                   if (-not (Test-Path "$dir/$d")) { throw "$label is missing $d - .NET Framework 4.8 does not provide it and Grasshopper probes only the .gha's own folder, so the .gha would throw FileNotFoundException on load. Check CopyLocalLockFileAssemblies / PrivateAssets on the net48 TFM in src/opennest_2/opennest_2.csproj." }
                 }
-                $cmdTfm = Get-AssemblyTfm "$dir/opennest_commands.rhp"
-                if ($cmdTfm -notmatch '^\.NETFramework,Version=v4\.') { throw "$label/opennest_commands.rhp targets '$cmdTfm', not .NET Framework" }
+                $cmdTfm = Get-AssemblyTfm "$dir/OpenNest_IA_Commands.rhp"
+                if ($cmdTfm -notmatch '^\.NETFramework,Version=v4\.') { throw "$label/OpenNest_IA_Commands.rhp targets '$cmdTfm', not .NET Framework" }
               } else {
-                if ($tfm -notmatch '^\.NETCoreApp,') { throw "$label/opennest_2.gha targets '$tfm', not .NET Core" }
-                if (-not $hasCfg) { throw "$label is missing opennest_2.runtimeconfig.json - a .NET plug-in will not start without it" }
-                if (-not (Test-Path "$dir/opennest_commands.runtimeconfig.json")) { throw "$label is missing opennest_commands.runtimeconfig.json" }
+                if ($tfm -notmatch '^\.NETCoreApp,') { throw "$label/OpenNest_IA.gha targets '$tfm', not .NET Core" }
+                if (-not $hasCfg) { throw "$label is missing OpenNest_IA.runtimeconfig.json - a .NET plug-in will not start without it" }
+                if (-not (Test-Path "$dir/OpenNest_IA_Commands.runtimeconfig.json")) { throw "$label is missing OpenNest_IA_Commands.runtimeconfig.json" }
               }
               # Closure: everything the build emitted for this TFM has to be in the zip. Self-maintaining - it
               # follows whatever the SDK produced, so a new NuGet dependency is covered without editing a list.
               # (On mac the three Windows engine .dll are deliberately swapped for .dylib, so skip those.)
-              $skip = if ($p.native -eq "dylib") { @("nfp_nest.dll", "nest_physics.dll", "nest_spectral.dll") } else { @() }
+              $skip = if ($p.native -eq "dylib") { @("nfp_nest_ia.dll", "nest_physics_ia.dll", "nest_spectral_ia.dll") } else { @() }
               $want = @(Get-RelFiles $p.ghaDir | Where-Object { $skip -notcontains $_ })
               $have = @(Get-RelFiles $dir)
               $miss = @($want | Where-Object { $have -notcontains $_ })
@@ -558,8 +558,8 @@ jobs:
             }
             # A multi-targeted package whose two .gha are byte-identical is one runtime shipped twice.
             if ($isMulti) {
-              $h = @($wantFolders | ForEach-Object { (Get-FileHash "$root/$_/opennest_2.gha" -Algorithm SHA256).Hash })
-              if (($h | Select-Object -Unique).Count -eq 1) { throw "$($y.Name): every framework folder holds the SAME opennest_2.gha - only one runtime is really being shipped" }
+              $h = @($wantFolders | ForEach-Object { (Get-FileHash "$root/$_/OpenNest_IA.gha" -Algorithm SHA256).Hash })
+              if (($h | Select-Object -Unique).Count -eq 1) { throw "$($y.Name): every framework folder holds the SAME OpenNest_IA.gha - only one runtime is really being shipped" }
             }
           }
           Write-Host "OK: all $($yaks.Count) packages carry both guid keywords, a Rhino distribution tag, and a complete payload for every framework they claim to support."
@@ -568,11 +568,11 @@ jobs:
       # registered Yak plug-in is scanned by Rhino's plug-in manager, which crashes on it
       # (Rhino.PlugIns.PlugIn.InternalOnLoad NRE -> "application initialization failed"). Instead the GH2 files
       # ride along inside the main OpenNest package's "grasshopper2/" subfolder (staged in steps 6/7): downloaded
-      # with the GH1 + command install, but NOT auto-loaded. Rhino-9 users load opennest_gh2.rhp manually in
+      # with the GH1 + command install, but NOT auto-loaded. Rhino-9 users load OpenNest_IA_GH2.rhp manually in
       # Grasshopper 2 (see grasshopper_plugin/GRASSHOPPER2_INSTALL.txt).
 
       # ---- 8) Push all four OpenNest distributions (rh8 + rh9, win + mac — same version) ----
-      - name: Yak push (OpenNest, R8+R9, win+mac)
+      - name: Yak push (OpenNest_IA, R8+R9, win+mac)
         if: ${{ env.YAK_TOKEN != '' }}
         shell: pwsh
         run: |

@@ -16,7 +16,7 @@ namespace opennest_2
         {
             get
             {
-                return new Guid("{0FEEEACA-8F1F-4D7C-A24A-8E7DD21334A2}");
+                return new Guid("{d767b85d-4107-41b5-8d67-1a84fe470771}");
             }
         }
 
@@ -31,7 +31,7 @@ namespace opennest_2
 
         public override GH_Exposure Exposure => GH_Exposure.octonary;
 
-        public Component_RegionSlits() : base("Region Slits", "RSlits", "Cuts interlocking slits where planar regions meet (a fixed version of the native component).", "Params", "OpenNest2")
+        public Component_RegionSlits() : base("Region Slits", "RSlits", "Cuts interlocking slits where planar regions meet (a fixed version of the native component).", "OpenNest_IA", "Geometry")
         {
         }
 

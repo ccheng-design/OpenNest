@@ -127,9 +127,9 @@ namespace opennest_2
         }
 
         public component_nest()
-              : base("OpenNestCollision", "OpenNestCollision",
+              : base("OpenNest_IA Collision", "IA Collision",
                 "Nests parts onto sheets with the physics collision solver - packs tightly and can fill part cavities. Feed it the Sheets and Geometry components.",
-                "Params", "OpenNest2")
+                "OpenNest_IA", "Nesting")
         {
             // One UI clock (~8 fps). AutoReset=false + re-arm avoids tick pile-up if a frame is slow.
             _timer = new System.Timers.Timer(120) { AutoReset = false };
@@ -200,8 +200,8 @@ namespace opennest_2
 
         protected override void RegisterInputParams(GH_Component.GH_InputParamManager pManager)
         {
-            pManager.AddGenericParameter("Sheets", "Sheets", "From OpenNest tab, use component Sheets.", GH_ParamAccess.tree);
-            pManager.AddGenericParameter("Geometry", "Geometry", "From OpenNest tab, use component Geometry. When the Batch option is ON, each data-tree BRANCH is nested as its own clustered batch (kept together as one block, one batch per sheet — shape the tree upstream, e.g. Partition List, to control grouping); a flat input (one branch) is one combined nest.", GH_ParamAccess.tree);
+            pManager.AddGenericParameter("Sheets", "Sheets", "From OpenNest_IA tab, use component Sheets.", GH_ParamAccess.tree);
+            pManager.AddGenericParameter("Geometry", "Geometry", "From OpenNest_IA tab, use component Geometry. When the Batch option is ON, each data-tree BRANCH is nested as its own clustered batch (kept together as one block, one batch per sheet — shape the tree upstream, e.g. Partition List, to control grouping); a flat input (one branch) is one combined nest.", GH_ParamAccess.tree);
 
             // Optional wired options ("key value" strings, e.g. from the Nest Options component); they override
             // the matching on-canvas option rows. Inserted BEFORE Iterations. MakeOptionsInput is shared with the
@@ -740,7 +740,7 @@ namespace opennest_2
                     nest.QOverlapPairs + " pair(s) of parts OVERLAP in this layout — do not cut it. "
                     + (nest.QCancelled
                         ? "The solve was stopped early (ESC / Run off), so the result is a best-effort snapshot; let it finish."
-                        : "Raise Iterations, or use OpenNest2 (no-fit-polygon), which never publishes an overlapping placement.")));
+                        : "Raise Iterations, or use OpenNest_IA (no-fit-polygon), which never publishes an overlapping placement.")));
 
             int unplaced = nest.UnplacedCount;
             if (unplaced > 0)
@@ -762,9 +762,9 @@ namespace opennest_2
 
             if (AllPartsAreRectangles(_pendingNestGeo))
                 msgs.Add(Tuple.Create(GH_RuntimeMessageLevel.Remark,
-                    "Every part is a rectangle. OpenNestCollision is a collision/relaxation solver built for "
-                    + "irregular shapes — on all-rectangle input OpenNest2 is both faster and packs tighter. "
-                    + "Switch to OpenNest2 unless you specifically need this solver's behaviour."));
+                    "Every part is a rectangle. OpenNest_IA Collision is a collision/relaxation solver built for "
+                    + "irregular shapes — on all-rectangle input OpenNest_IA is both faster and packs tighter. "
+                    + "Switch to OpenNest_IA unless you specifically need this solver's behaviour."));
 
             _out_messages = msgs;
             foreach (var m in msgs) AddRuntimeMessage(m.Item1, m.Item2);
@@ -1021,7 +1021,7 @@ namespace opennest_2
 
         protected override System.Drawing.Bitmap Icon => Properties.Resources.nest_collision;
 
-        public override Guid ComponentGuid => new Guid("B3D9F2A7-5C41-4E8A-9D6B-2A0F1C3E4D58");
+        public override Guid ComponentGuid => new Guid("61b7283d-bffb-4895-af1d-6ad28ec6fc97");
 
     }
 
@@ -1079,7 +1079,7 @@ namespace opennest_2
         // Declared here rather than in NestPhysicsWrapper so this diagnostic stays self-contained: an
         // older nest_physics.dll without the export throws EntryPointNotFoundException on first call,
         // which ReadQuality swallows (QAvailable stays false and no message is shown).
-        [System.Runtime.InteropServices.DllImport("nest_physics",
+        [System.Runtime.InteropServices.DllImport("nest_physics_ia",
             CallingConvention = System.Runtime.InteropServices.CallingConvention.Cdecl)]
         private static extern int np_last_quality(out int overlapPairs, out int outOfBounds,
                                                   out int unplaced, out int cancelled, out int demoted);

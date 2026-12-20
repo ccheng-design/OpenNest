@@ -12,11 +12,11 @@ namespace opennest_gh2.components
 {
     // GH2 port of the GH1 "Geometry" component. Prepares parts for nesting from closed curves; holes vs
     // borders are auto-detected by nest_geo.identify_groups (containment + winding). Reuses geo_to_nest_geo.
-    [IoId("b2c4e8a6-3f17-4d92-8a05-1c7b9e0d2a02")]
+    [IoId("3da7d208-addb-4623-a48b-8108baee33e4")]
     public class GeometryComponent : Component
     {
         public GeometryComponent()
-            : base(new Nomen("Geometry", "Prepare parts for nesting (holes auto-detected)", "OpenNest", "Input")) { }
+            : base(new Nomen("Geometry", "Prepare parts for nesting (holes auto-detected)", "OpenNest_IA", "Input")) { }
 
         public GeometryComponent(IReader reader) : base(reader) { }
 

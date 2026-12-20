@@ -15,7 +15,7 @@ namespace opennest_2
         public Pack_Component()
           : base("Pack Objects", "Pack",
               "Lays objects out in a row, orienting each from 3D to 2D with a chosen spacing.",
-              "Params", "OpenNest2") {
+              "OpenNest_IA", "Packing") {
         }
         public override GH_Exposure Exposure => GH_Exposure.quinary;   // packing row, right after Sheets
 
@@ -213,7 +213,7 @@ namespace opennest_2
 
 
         public override Guid ComponentGuid {
-            get { return new Guid("{3278ccf2-7220-1478-ae14-1b111e786bbd}"); }
+            get { return new Guid("{fb51013c-2ed7-4f56-8580-0f88099dc9b1}"); }
         }
 
 

@@ -12,17 +12,17 @@ namespace opennest_gh2
     {
         // Reuse the nesting logic compiled into opennest_2 (a GH1 assembly). It is bundled next to this
         // .rhp; resolve it (and let its native solver DLLs load) from the plugin folder, since the GH2 host
-        // won't find "opennest_2" (the file is opennest_2.gha, which the default resolver ignores).
+        // won't find "OpenNest_IA" (the file is OpenNest_IA.gha, which the default resolver ignores).
         static OpenNestGh2Plugin()
         {
             AppDomain.CurrentDomain.AssemblyResolve += (sender, args) =>
             {
                 string name = new AssemblyName(args.Name).Name;
-                if (name != "opennest_2") return null;
+                if (name != "OpenNest_IA") return null;
                 string dir = Path.GetDirectoryName(typeof(OpenNestGh2Plugin).Assembly.Location) ?? "";
                 foreach (var ext in new[] { ".gha", ".dll" })
                 {
-                    string p = Path.Combine(dir, "opennest_2" + ext);
+                    string p = Path.Combine(dir, "OpenNest_IA" + ext);
                     if (File.Exists(p)) return Assembly.LoadFrom(p);
                 }
                 return null;
@@ -49,8 +49,8 @@ namespace opennest_gh2
 
         public OpenNestGh2Plugin()
             : base(
-                new Guid("a1f0c3e2-7b54-4d96-9e21-6c8b0f3a4d50"),
-                new Nomen("OpenNest", "2D polygonal nesting for Grasshopper 2", "OpenNest", "Nest"),
+                new Guid("041647ce-1614-44a3-8787-a19183941722"),
+                new Nomen("OpenNest_IA", "2D polygonal nesting for Grasshopper 2", "OpenNest_IA", "Nest"),
                 new Version(1, 0, 0, 0))
         {
         }
