@@ -127,7 +127,7 @@ namespace opennest_2
         }
 
         public component_nest()
-              : base("OpenNest_IA Collision", "IA Collision",
+              : base("OpenNest Collision_IA", "Collision_IA",
                 "Nests parts onto sheets with the physics collision solver - packs tightly and can fill part cavities. Feed it the Sheets and Geometry components.",
                 "OpenNest_IA", "Nesting")
         {
@@ -762,7 +762,7 @@ namespace opennest_2
 
             if (AllPartsAreRectangles(_pendingNestGeo))
                 msgs.Add(Tuple.Create(GH_RuntimeMessageLevel.Remark,
-                    "Every part is a rectangle. OpenNest_IA Collision is a collision/relaxation solver built for "
+                    "Every part is a rectangle. OpenNest Collision_IA is a collision/relaxation solver built for "
                     + "irregular shapes — on all-rectangle input OpenNest_IA is both faster and packs tighter. "
                     + "Switch to OpenNest_IA unless you specifically need this solver's behaviour."));
 

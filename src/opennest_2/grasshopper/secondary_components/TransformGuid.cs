@@ -20,7 +20,7 @@ namespace opennest_2
             }
         }
 
-        public TransformGuid() : base("Transform Object", "TGuid", "Transforms a referenced Rhino object in place, keeping all of its properties.", "OpenNest_IA", "Objects") {
+        public TransformGuid() : base("Transform Object_IA", "TGuid_IA", "Transforms a referenced Rhino object in place, keeping all of its properties.", "OpenNest_IA", "Objects") {
         }
 
         protected override void RegisterInputParams(GH_Component.GH_InputParamManager pManager) {

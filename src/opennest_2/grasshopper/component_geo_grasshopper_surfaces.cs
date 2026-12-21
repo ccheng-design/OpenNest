@@ -44,7 +44,7 @@ namespace opennest_2
         public int non_changing_inputs = 0;
 
         public component_geo_grasshopper_surfaces()
-          : base("Geometry (Surfaces)", "Geometry Srf",
+          : base("Geometry (Surfaces)_IA", "Geometry Srf_IA",
             "Builds nesting parts from planar surfaces instead of curves; holes are read from the surface boundaries.",
              "OpenNest_IA", "Inputs")
         {

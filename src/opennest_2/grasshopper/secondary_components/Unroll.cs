@@ -20,7 +20,7 @@ namespace opennest_2
             }
         }
 
-        public Unroll() : base("Unroll", "Unroll", "Unrolls a developable Brep or mesh to flat, carrying along its curves, points and text.", "OpenNest_IA", "Geometry") {
+        public Unroll() : base("Unroll_IA", "Unroll_IA", "Unrolls a developable Brep or mesh to flat, carrying along its curves, points and text.", "OpenNest_IA", "Geometry") {
         }
 
         protected override void RegisterInputParams(GH_Component.GH_InputParamManager pManager) {

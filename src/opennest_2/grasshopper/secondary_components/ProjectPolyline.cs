@@ -13,7 +13,7 @@ namespace opennest_2
     public class Project : GH_Component {
 
         public Project()
-          : base("Project to Plane", "Project",
+          : base("Project to Plane_IA", "Project_IA",
               "Projects a polyline onto its best-fit plane and returns that plane.",
               "OpenNest_IA", "Geometry") {
         }

@@ -13,7 +13,7 @@ namespace opennest_2
     public class Pack_Component : GH_Component {
 
         public Pack_Component()
-          : base("Pack Objects", "Pack",
+          : base("Pack Objects_IA", "Pack_IA",
               "Lays objects out in a row, orienting each from 3D to 2D with a chosen spacing.",
               "OpenNest_IA", "Packing") {
         }

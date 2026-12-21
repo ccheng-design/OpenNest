@@ -14,7 +14,7 @@ namespace opennest_2
     // Separate component: existing engines, defaults and component IDs are untouched.
     public sealed class OpenNestConstructiveComponent : GH_Component
     {
-        public OpenNestConstructiveComponent() : base("OpenNest_IA Constructive", "IA Constructive",
+        public OpenNestConstructiveComponent() : base("OpenNest Constructive_IA", "Constructive_IA",
             "Independent polygon constructive search. Uses pre-offset OpenNest Geometry and Sheets; identical rectangular stock only. " +
             "Allowed angles are explicit degrees; mirroring is opt-in. Run on a rising edge; switch off or ESC to cancel. " +
             "A deadline can return a partial layout. No equivalence to a commercial solver is claimed.", "OpenNest_IA", "Nesting") { }

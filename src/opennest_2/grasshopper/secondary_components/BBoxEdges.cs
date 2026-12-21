@@ -12,7 +12,7 @@ namespace opennest_2
         /// Initializes a new instance of the ComponentText class.
         /// </summary>
         public BBoxEdges()
-          : base("Bounding Box Edges", "BBoxEdges",
+          : base("Bounding Box Edges_IA", "BBoxEdges_IA",
               "Returns the two base edges and their lengths for an object's oriented bounding box.",
                "OpenNest_IA", "Geometry") {
         }

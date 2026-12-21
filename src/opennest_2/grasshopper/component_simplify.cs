@@ -24,7 +24,7 @@ namespace opennest_2
     public class component_simplify : GH_Component
     {
         public component_simplify()
-            : base("Simplify", "Simplify",
+            : base("Simplify_IA", "Simplify_IA",
                 "Reduces a closed curve's vertex count, auto-offsetting outward just enough that the original stays inside - so nested parts never overlap.",
                 "OpenNest_IA", "Geometry")
         {

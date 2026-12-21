@@ -11,7 +11,7 @@ namespace opennest_2
     public class component_sheets_surfaces : GH_Component, IGH_VariableParameterComponent
     {
         public component_sheets_surfaces()
-          : base("Sheets (Surfaces)", "Sheets Srf",
+          : base("Sheets (Surfaces)_IA", "Sheets Srf_IA",
             "Defines the sheets to nest onto from planar surfaces instead of polylines; holes come from the surface boundaries.",
              "OpenNest_IA", "Inputs")
         {

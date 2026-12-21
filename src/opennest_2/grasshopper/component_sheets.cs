@@ -11,7 +11,7 @@ namespace opennest_2
     public class component_sheets : GH_Component, IGH_VariableParameterComponent
     {
         public component_sheets()
-          : base("Sheets", "Sheets",
+          : base("Sheets_IA", "Sheets_IA",
             "Defines the sheets to nest onto (with optional holes) from closed polylines; supports gap, rows and copies.",
              "OpenNest_IA", "Inputs")
         {

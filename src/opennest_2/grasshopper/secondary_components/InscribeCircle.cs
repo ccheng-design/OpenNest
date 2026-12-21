@@ -10,7 +10,7 @@ namespace opennest_2 {
         /// Initializes a new instance of the InscribeCircle class.
         /// </summary>
         public InscribeCircleInPolygon()
-          : base("Inscribed Circle", "InscribeCircle",
+          : base("Inscribed Circle_IA", "InscribeCircle_IA",
               "Finds the largest circle that fits inside each closed polyline.",
           "OpenNest_IA", "Geometry") {
         }

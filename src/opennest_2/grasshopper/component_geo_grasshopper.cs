@@ -11,7 +11,7 @@ namespace opennest_2
     public class component_geo_grasshopper : GH_Component, IGH_VariableParameterComponent
     {
         public component_geo_grasshopper()
-          : base("Geometry", "Geometry",
+          : base("Geometry_IA", "Geometry_IA",
             "Prepares parts for nesting: separates outlines (with holes) from attached attributes; optional simplify, convex hull and copies.",
              "OpenNest_IA", "Inputs")
         {

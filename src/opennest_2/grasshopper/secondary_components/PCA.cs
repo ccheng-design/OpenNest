@@ -14,7 +14,7 @@ namespace opennest_2
         /// Initializes a new instance of the InscribeCircle class.
         /// </summary>
         public PCA()
-          : base("Principal Component Analysis", "PCA",
+          : base("Principal Component Analysis_IA", "PCA_IA",
               "Oriented bounding box aligned to the part's edges: a minimum-area rectangle for flat (planar) point sets, a minimum-volume box for solids. Returns the aligned plane, the box, and its 8 corner points.",
           "OpenNest_IA", "Geometry")
         {

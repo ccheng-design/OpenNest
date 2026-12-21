@@ -14,7 +14,7 @@ namespace opennest_2
     public class RhinoObjects : GH_Component {
 
         public RhinoObjects()
-          : base("Rhino Objects", "RhinoObjects",
+          : base("Rhino Objects_IA", "RhinoObjects_IA",
               "Reads referenced Rhino objects, with attributes such as text, into planar Breps for nesting.",
               "OpenNest_IA", "Objects") {
         }

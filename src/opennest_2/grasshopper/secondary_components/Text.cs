@@ -12,7 +12,7 @@ namespace opennest_2
         /// Initializes a new instance of the ComponentText class.
         /// </summary>
         public ComponentText()
-          : base("Text", "Text",
+          : base("Text_IA", "Text_IA",
               "Builds text outlines as curves for laser-cutting or milling.",
                "OpenNest_IA", "Objects") {
         }

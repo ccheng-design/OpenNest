@@ -29,9 +29,9 @@ namespace opennest_2
         private int _solver = SOLVER_OPENNEST2;   // the solver whose option inputs are currently registered (never Auto)
 
         public component_nest_options()
-            : base("OpenNest_IA Options", "IA Options",
+            : base("OpenNest Options_IA", "Options_IA",
                 "Builds the option strings for a nesting solver. Solver = -1 (Auto, default) follows the solver this is "
-                + "wired into; 0 (OpenNest_IA) / 1 (OpenNest_IA Collision) forces it. The remaining inputs swap to that "
+                + "wired into; 0 (OpenNest_IA) / 1 (OpenNest Collision_IA) forces it. The remaining inputs swap to that "
                 + "solver's option set. Wire the output into the solver component's Options input.",
                 "OpenNest_IA", "Nesting")
         { }
@@ -49,13 +49,13 @@ namespace opennest_2
             {
                 Name = "Solver", NickName = "Solver",
                 Description = "Which solver these options are for. -1 = Auto (follow the solver this output is wired into); "
-                            + "0 = OpenNest_IA (NFP + genetic algorithm); 1 = OpenNest_IA Collision (physics). "
+                            + "0 = OpenNest_IA (NFP + genetic algorithm); 1 = OpenNest Collision_IA (physics). "
                             + "Changing it swaps the inputs below to that solver's option set.",
                 Access = GH_ParamAccess.item, Optional = true,
             };
             solver.AddNamedValue("Auto (follow wired solver)", SOLVER_AUTO);
             solver.AddNamedValue("OpenNest_IA (NFP-GA)", SOLVER_OPENNEST2);
-            solver.AddNamedValue("OpenNest_IA Collision (physics)", SOLVER_COLLISION);
+            solver.AddNamedValue("OpenNest Collision_IA (physics)", SOLVER_COLLISION);
             solver.SetPersistentData(SOLVER_AUTO);
             pManager.AddParameter(solver);
             foreach (var p in BuildOptionInputs(_solver)) pManager.AddParameter(p);
@@ -212,7 +212,7 @@ namespace opennest_2
             else
             {
                 if (solverInput != SOLVER_AUTO)
-                    AddRuntimeMessage(GH_RuntimeMessageLevel.Warning, "Solver must be -1 (Auto), 0 (OpenNest_IA) or 1 (OpenNest_IA Collision); using Auto.");
+                    AddRuntimeMessage(GH_RuntimeMessageLevel.Warning, "Solver must be -1 (Auto), 0 (OpenNest_IA) or 1 (OpenNest Collision_IA); using Auto.");
                 desired = DetectDownstreamSolver(out bool both);
                 if (both) AddRuntimeMessage(GH_RuntimeMessageLevel.Remark, "Auto: wired to both solvers; showing OpenNest_IA options. Set Solver to 0 or 1 to choose.");
             }

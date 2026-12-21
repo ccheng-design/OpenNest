@@ -14,7 +14,7 @@ namespace opennest_2
     public class OpenNest3DComponent : GH_Component
     {
         public OpenNest3DComponent()
-          : base("OpenNest_IA 3D", "IA 3D",
+          : base("OpenNest 3D_IA", "3D_IA",
                  "3D mesh-mesh nesting (spectral / FFT packing). Packs meshes into a container box.",
                  "OpenNest_IA", "Nesting")
         {
@@ -197,7 +197,7 @@ namespace opennest_2
             catch (Exception e)
             {
                 AddRuntimeMessage(GH_RuntimeMessageLevel.Error, e.Message);
-                Rhino.RhinoApp.WriteLine("OpenNest_IA 3D: " + e);
+                Rhino.RhinoApp.WriteLine("OpenNest 3D_IA: " + e);
             }
         }
 

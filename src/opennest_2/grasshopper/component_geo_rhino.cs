@@ -43,7 +43,7 @@ namespace opennest_2
         public int non_changing_inputs = 5;
 
         public geo_rhino_component()
-          : base("Geometry (Rhino)", "Geometry Rhino",
+          : base("Geometry (Rhino)_IA", "Geometry Rhino_IA",
              "Builds nesting parts from referenced Rhino objects, separating outlines from attributes (text, curves) and sorting them automatically.",
              "OpenNest_IA", "Inputs")
         {

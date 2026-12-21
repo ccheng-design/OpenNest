@@ -10,7 +10,7 @@ namespace opennest_2
     public class BinPacking : GH_Component {
  
         public BinPacking()
-          : base("Box Packing", "PackBox",
+          : base("Box Packing_IA", "PackBox_IA",
               "Packs 3D boxes into a container.",
               "OpenNest_IA", "Packing") {
         }
