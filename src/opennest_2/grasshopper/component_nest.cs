@@ -750,8 +750,8 @@ namespace opennest_2
                 // placement did not actually fit that sheet (usually a sheet SMALLER than the first one).
                 int demoted = nest.QAvailable ? Math.Min(nest.QDemoted, unplaced) : 0;
                 msgs.Add(Tuple.Create(GH_RuntimeMessageLevel.Warning,
-                    unplaced + " part(s) did not fit on the sheets you supplied and were laid out in a row to the "
-                    + "RIGHT of them (Sheet Id = -1). "
+                    unplaced + " part(s) did not fit on the sheets you supplied and remain at their "
+                    + "original input positions (Sheet Id = -1). "
                     + (demoted > 0
                         ? demoted + " of them did not fit the specific sheet the solver tried and were taken back off it"
                           + (nest.QCancelled ? " (the solve was stopped early — let it finish for a better layout). " : ". ")
@@ -818,12 +818,14 @@ namespace opennest_2
             if (dups.Count == 0) return null;
             if (dups.Count == 1) return dups[0];
             var all = new List<Polyline[]>();
+            var originals = new List<Polyline[]>();
             foreach (var ns in dups)
                 if (ns.sheets != null)
-                    foreach (var sh in ns.sheets)
-                        if (sh != null && sh.Length > 0) all.Add(sh);
+                    for (int si = 0; si < ns.sheets.Length; si++)
+                        if (ns.sheets[si] != null && ns.sheets[si].Length > 0) { all.Add(ns.sheets[si]); originals.Add(ns.DisplaySheets[si]); }
             var combined = dups[0];
             combined.sheets = all.ToArray();
+            combined.original_sheets = originals.ToArray();
             return combined;
         }
 
@@ -1456,13 +1458,7 @@ namespace opennest_2
                     }
                     else
                     {
-                        Polyline loc = new Polyline(_geo.boundary_sorted[p.group][0].Item2);
-                        Transform toxy = Transform.PlaneToPlane(
-                            new Plane(_geo.boundary_sorted[p.group][0].Item2[0], Vector3d.XAxis, Vector3d.YAxis), Plane.WorldXY);
-                        loc.Transform(toxy);
-                        BoundingBox lb = loc.BoundingBox;
-                        full = Transform.Translation(ovX - lb.Min.X, ovY - lb.Min.Y, 0.0) * toxy;
-                        ovX += (lb.Max.X - lb.Min.X) + ovGap;
+                        full = Transform.Identity;
                         sid = -1; unplaced++;
                     }
                     output_transforms[p.group].Add(full);
@@ -1473,7 +1469,7 @@ namespace opennest_2
 
             // Emit EVERY batch's sheets (so all provided sheets show; unused ones are simply empty).
             for (int s = 0; s < nsheet; s++)
-                output_sheets.Add(new List<Polyline>(_sheets.sheets[s]));
+                output_sheets.Add(new List<Polyline>(_sheets.DisplaySheets[s]));
 
             _geo.xforms = output_transforms;
         }
@@ -1708,12 +1704,8 @@ namespace opennest_2
                 }
                 else
                 {
-                    // unplaced -> next slot in the overflow row outside the sheets
-                    Polyline loc = new Polyline(_geo.boundary_sorted[g][0].Item2);
-                    loc.Transform(_to_xy[g]);                       // into the part's local frame
-                    BoundingBox lb = loc.BoundingBox;
-                    full = Transform.Translation(ovX - lb.Min.X, ovY - lb.Min.Y, 0.0) * _to_xy[g];
-                    ovX += (lb.Max.X - lb.Min.X) + ovGap;
+                    // Preserve the original input position for an unplaced copy.
+                    full = Transform.Identity;
                     unplaced++;
                 }
                 output_transforms[g].Add(full);
@@ -1724,7 +1716,7 @@ namespace opennest_2
             int emit = _n_sheets_used > 0 ? _n_sheets_used : (nsheet > 0 ? 1 : 0);
             if (emit > nsheet) emit = nsheet;
             for (int s = 0; s < emit; s++)
-                output_sheets.Add(new List<Polyline>(_sheets.sheets[s]));
+                output_sheets.Add(new List<Polyline>(_sheets.DisplaySheets[s]));
 
             _geo.xforms = output_transforms;   // the output-assembly reads nest_geo.xforms
         }

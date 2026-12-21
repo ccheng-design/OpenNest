@@ -96,25 +96,9 @@ namespace opennest_2
             }
          
 
-            // Offset each sheet's outline ONCE (margin: outer shrinks, holes grow) BEFORE the copies are made,
-            // so the copies just follow the offset base (fast — no per-copy offsetting).
-            if (sheet_margin != 0)
-            {
-                double mtol = Rhino.RhinoDoc.ActiveDoc.ModelAbsoluteTolerance;
-                foreach (var sheet in plines_list)
-                {
-                    int outerIdx = 0; double maxd = -1;
-                    for (int k = 0; k < sheet.Count; k++) { double dd = sheet[k].BoundingBox.Diagonal.Length; if (dd > maxd) { maxd = dd; outerIdx = k; } }
-                    for (int k = 0; k < sheet.Count; k++)
-                    {
-                        var off = nest_rhino_lib.nest_geo.offset_closed_polyline(sheet[k], sheet_margin, k == outerIdx, mtol);
-                        if (off != null && off.Count >= 4) sheet[k] = off;
-                    }
-                }
-            }
-
-            // Create nest_sheet class
+            // Arrange physical sheets before applying the usable-area margin.
             nest_rhino_lib.nest_sheets nest_sheets = new nest_rhino_lib.nest_sheets(plines_list, gap_xy, row_count, (int)copies);
+            if (sheet_margin != 0) nest_sheets.offset_sheet_boundary(sheet_margin);
 
             // Convert array of arrays to a GH_Structure
             Grasshopper.Kernel.Data.GH_Structure<GH_Curve> output_curves = new Grasshopper.Kernel.Data.GH_Structure<GH_Curve>();
@@ -122,7 +106,7 @@ namespace opennest_2
             {
                 for (int j = 0; j < nest_sheets.sheets[i].Length; j++)
                 {
-                    output_curves.Append(new GH_Curve(nest_sheets.sheets[i][j].ToNurbsCurve()), new Grasshopper.Kernel.Data.GH_Path(i));
+                    output_curves.Append(new GH_Curve(nest_sheets.DisplaySheets[i][j].ToNurbsCurve()), new Grasshopper.Kernel.Data.GH_Path(i));
                 }
 
             }

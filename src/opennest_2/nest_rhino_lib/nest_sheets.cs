@@ -1,4 +1,4 @@
-﻿using Grasshopper.Kernel.Types;
+using Grasshopper.Kernel.Types;
 using Grasshopper.Kernel.Types.Transforms;
 using Rhino.Collections;
 using Rhino.Geometry;
@@ -26,6 +26,9 @@ namespace nest_rhino_lib
     public class nest_sheets
     {
         public Polyline[][] sheets = new Polyline[100][];
+        public Polyline[][] original_sheets;
+        public Polyline[][] DisplaySheets => original_sheets ?? sheets;
+        public static Polyline[][] CopyRings(Polyline[][] source) => source == null ? null : System.Linq.Enumerable.ToArray(System.Linq.Enumerable.Select(source, rings => rings == null ? null : System.Linq.Enumerable.ToArray(System.Linq.Enumerable.Select(rings, ring => ring == null ? null : new Polyline(ring)))));
 
         public double width = 2000;
 
@@ -63,6 +66,7 @@ namespace nest_rhino_lib
                         c.sheets[i][j] = this.sheets[i][j] == null ? null : new Polyline(this.sheets[i][j]);
                 }
             }
+            c.original_sheets = CopyRings(original_sheets);
             c.overwrite = this.overwrite != null ? (bool[])this.overwrite.Clone() : null;
             c.overwrite_values = this.overwrite_values != null ? (double[])this.overwrite_values.Clone() : null;
             return c;
@@ -328,6 +332,7 @@ namespace nest_rhino_lib
 
         public void offset_sheet_boundary(double margin)
         {
+            if (original_sheets == null) original_sheets = CopyRings(sheets);
             this.last_offset_failures = 0;
             this.last_offset_rings = 0;
             if (System.Math.Abs(margin) < 1e-9) return;

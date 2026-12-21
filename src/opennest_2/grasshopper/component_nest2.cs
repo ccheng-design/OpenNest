@@ -706,6 +706,8 @@ namespace opennest_2
                     AddRuntimeMessage(GH_RuntimeMessageLevel.Warning, "Utilization exceeds 100%. Check boundaries, holes and placement overlap.");
                 DA.SetDataList(7, utilization);
 
+                int unplaced = nest.output_polygon_sheet_ids.Sum(ids => ids.Count(id => id < 0));
+                if (unplaced > 0) AddRuntimeMessage(GH_RuntimeMessageLevel.Warning, unplaced + " part(s) did not fit and remain at their original input positions (Sheet Id = -1).");
                 GH_Structure<GH_Curve> borders = new GH_Structure<GH_Curve>();
                 GH_Structure<IGH_GeometricGoo> all_geo_groups = new GH_Structure<IGH_GeometricGoo>();
                 GH_Structure<GH_Transform> xforms = new GH_Structure<GH_Transform>();
@@ -1246,12 +1248,14 @@ namespace opennest_2
             if (dups.Count == 0) return null;
             if (dups.Count == 1) return dups[0];
             var all = new List<Polyline[]>();
+            var originals = new List<Polyline[]>();
             foreach (var ns in dups)
                 if (ns.sheets != null)
-                    foreach (var sh in ns.sheets)
-                        if (sh != null && sh.Length > 0) all.Add(sh);
+                    for (int si = 0; si < ns.sheets.Length; si++)
+                        if (ns.sheets[si] != null && ns.sheets[si].Length > 0) { all.Add(ns.sheets[si]); originals.Add(ns.DisplaySheets[si]); }
             var combined = dups[0];
             combined.sheets = all.ToArray();
+            combined.original_sheets = originals.ToArray();
             return combined;
         }
 

@@ -117,25 +117,9 @@ namespace opennest_2
 
             
 
-            // Offset each sheet's outline ONCE (margin: outer shrinks, holes grow) BEFORE the copies are made,
-            // so the copies just follow the offset base (fast — no per-copy offsetting).
-            if (sheet_margin != 0)
-            {
-                double mtol = Rhino.RhinoDoc.ActiveDoc.ModelAbsoluteTolerance;
-                foreach (var sheet in plines_list)
-                {
-                    int outerIdx = 0; double maxd = -1;
-                    for (int k = 0; k < sheet.Count; k++) { double dd = sheet[k].BoundingBox.Diagonal.Length; if (dd > maxd) { maxd = dd; outerIdx = k; } }
-                    for (int k = 0; k < sheet.Count; k++)
-                    {
-                        var off = nest_rhino_lib.nest_geo.offset_closed_polyline(sheet[k], sheet_margin, k == outerIdx, mtol);
-                        if (off != null && off.Count >= 4) sheet[k] = off;
-                    }
-                }
-            }
-
-            // Create nest_sheet class
+            // Arrange physical sheets before applying the usable-area margin.
             nest_rhino_lib.nest_sheets nest_sheets = new nest_rhino_lib.nest_sheets(plines_list, gap_xy, row_count, copies_val);
+            if (sheet_margin != 0) nest_sheets.offset_sheet_boundary(sheet_margin);
 
             // Convert array of arrays to a GH_Structure. Surfaces is LIST access, so GH runs this once per input
             // BRANCH; key the curves by the current iteration (= branch) so a 10-branch input with Count=3 comes
@@ -147,7 +131,7 @@ namespace opennest_2
             {
                 for (int j = 0; j < nest_sheets.sheets[i].Length; j++)
                 {
-                    output_curves.Append(new GH_Curve(nest_sheets.sheets[i][j].ToNurbsCurve()), _brPath);
+                    output_curves.Append(new GH_Curve(nest_sheets.DisplaySheets[i][j].ToNurbsCurve()), _brPath);
                 }
 
             }

@@ -153,8 +153,9 @@ namespace nest_lib
                         parts=StripPacking.Read(counts,candidate.points,qty);
                         if (parts!=null) break;
                     }
-                if (parts == null || stock == null || stock.Length == 0 ||
-                    Array.Exists(stock, b => Math.Abs(b.W-stock[0].W)>1e-8 || Math.Abs(b.H-stock[0].H)>1e-8))
+                if (stock != null && stock.Length > 0 && Array.Exists(stock, b => Math.Abs(b.W-stock[0].W)>1e-8 || Math.Abs(b.H-stock[0].H)>1e-8))
+                { choice = (PlacementTypeEnum)0; goto NativePacking; }
+                if (parts == null || stock == null || stock.Length == 0)
                     throw new PackingMethodException(name + " requires identical rectangular sheets and " +
                         (strip ? "near-rectangular parts." : "valid part outlines."));
                 PackingProgress = name + " | Packing";
@@ -162,8 +163,7 @@ namespace nest_lib
                     rotations,stock,SvgNest.Config.spacing,SvgNest.Config.sheetSpacing,
                     PartOrder!=null,TryAllRotations!=0,()=>StopRequested);
                 if (layout == null || layout.X.Length != N)
-                    throw new PackingMethodException(StopRequested ? "Packing cancelled." :
-                        name + " could not place all parts. Try more sheets, automatic order or another packing method.");
+                    { choice = (PlacementTypeEnum)0; goto NativePacking; }
                 PackingProgress = post ? "Tightening" : "Applying layout";
                 Compact(layout);
                 applyDllLayout(srcOrder, instancesBySource, sheetOx, sheetOy,
@@ -174,6 +174,7 @@ namespace nest_lib
                 return;
             }
 
+            NativePacking:
             // The native rectangle shortcut treats any count >= 2 as a quarter turn.
             if (PackingEngine == 1 || Tightening == 3 || (!hybrid && Array.Exists(rotations,n=>n!=1 && n!=4)))
             {
@@ -182,7 +183,7 @@ namespace nest_lib
             }
             var pr = new NfpParams
             {
-                placementType  = (int)SvgNest.Config.placementType,
+                placementType  = (int)choice,
                 rotations      = Math.Max(1, SvgNest.Config.rotations),
                 mutationRate   = SvgNest.Config.mutationRate,
                 populationSize = Math.Max(1, SvgNest.Config.populationSize),
@@ -284,8 +285,7 @@ namespace nest_lib
                 try { layout = task.GetAwaiter().GetResult(); }
                 catch (Exception ex) { throw new PackingMethodException("Hybrid Strip Packing failed. " + ex.Message); }
                 if (layout == null || layout.X.Length != N)
-                    throw new PackingMethodException(StopRequested ? "Packing cancelled." :
-                        "Hybrid Strip Packing could not fit all parts. Check the stock, offsets and allowed rotations.");
+                    { pr.placementType = 0; goto NativeSolve; }
                 PackingProgress = post ? "Tightening" : "Applying layout";
                 Compact(layout);
                 applyDllLayout(srcOrder, instancesBySource, sheetOx, sheetOy,
@@ -296,6 +296,7 @@ namespace nest_lib
                 return;
             }
 
+            NativeSolve:
             PackingProgress = null;
             var solveTask = Task.Run(() =>
             {

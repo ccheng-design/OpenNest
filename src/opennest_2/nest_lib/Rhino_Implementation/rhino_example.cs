@@ -35,6 +35,7 @@ namespace nest_lib
 
         //Output
         public List<List<Polyline>> output_sheets;
+        private Polyline[][] displaySheets;
         public List<List<Transform>> output_transforms;
         public List<List<int>> output_polygon_sheet_ids;
         public List<Polyline> simplified_polygons = new List<Polyline>();
@@ -157,6 +158,7 @@ namespace nest_lib
             }
 
             context.partsLocal = new List<NestItem>();
+            displaySheets = nest_rhino_lib.nest_sheets.CopyRings(nest_sheets.DisplaySheets);
             context.load_sample_data(ref nest_sheets, ref geometry, ref to_xy);
 
         }
@@ -224,7 +226,7 @@ namespace nest_lib
             {
                 for (int i = 0; i < context.Sheets.Count - context.SheetsNotUsed; i++)
                 {
-                    List<Polyline> sheet = context.Sheets[i].ToPolylines();
+                    List<Polyline> sheet = displaySheets != null && i < displaySheets.Length ? new List<Polyline>(displaySheets[i]) : context.Sheets[i].ToPolylines();
                     this.output_sheets.Add(sheet);
                 }
             }
