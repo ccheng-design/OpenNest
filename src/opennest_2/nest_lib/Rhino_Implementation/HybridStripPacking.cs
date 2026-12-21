@@ -17,6 +17,15 @@ namespace nest_lib
         internal double[] StockXY, VoidXY;
         internal bool Ordered;
         internal string Strategy { get; private set; }
+        // The worker owns the layout. Publish immutable labels so the timer
+        // never enumerates a candidate while it is being rebuilt.
+        internal volatile string Progress = "Preparing strips";
+        internal volatile bool NativeRunning;
+        int passes;
+        double sheetArea;
+        string score = "";
+        void Pass(string phase) => Progress = $"Pass {++passes} | {phase}{score}";
+
         Layout best;
         int used;
         double lastArea;
@@ -47,6 +56,10 @@ namespace nest_lib
             best = candidate;
             used = sheets;
             Strategy = strategy;
+            score = $" | {sheets} " + (sheets==1 ? "sheet" : "sheets");
+            if (sheetArea>0 && NetAreas!=null && NetAreas.All(v=>v>0 && !double.IsInfinity(v)))
+                score += $" | {100*loads.Sum()/(sheets*sheetArea):F1}%";
+            Progress = $"Pass {passes} | {strategy}{score}";
         }
 
         // Enclose every edge over each bin, including vertical edges. Sampling
@@ -229,6 +242,7 @@ namespace nest_lib
                 IEnumerable<(int a,int b,int na,int nb,double shift,double overlap,bool share,double score)> pairs=null,int limit=int.MaxValue)
             {
                 if (cancelled()) return;
+                Pass(pairs!=null ? "Mixed strips" : "Staggered strips");
                 var blocks=new List<Box>();
                 var members=new List<(Box part,double x,double y,int block)>();
                 var tails=new List<(int pattern,int start,double height)>();
@@ -363,6 +377,9 @@ namespace nest_lib
         {
             best = null;
             Strategy = null;
+            passes = 0;
+            score = "";
+            Progress = "Preparing strips";
             used = Sheets.Length+1;
             if (cancelled()) return null;
             int minimumSheets = 1;
@@ -372,6 +389,7 @@ namespace nest_lib
             for (int i=1;i<starts.Length;i++) starts[i]=starts[i-1]+2*Counts[i-1];
             bool uniform=stock != null && stock.Length>0 && stock.All(s=>
                 Math.Abs(s.W-stock[0].W)<=1e-8 && Math.Abs(s.H-stock[0].H)<=1e-8);
+            sheetArea=uniform ? stock[0].W*stock[0].H : 0;
             double Area(double[] points,int k,int count)
             {
                 double sum=0;
@@ -402,7 +420,7 @@ namespace nest_lib
             {
                 if (best==null || Ordered || !uniform || used<=1) return best;
                 HybridSheetFill.Fill(best,stock,starts,Counts,XY,areas,config.sheetSpacing,
-                    config.spacing,cancelled);
+                    config.spacing,cancelled,phase=>Progress=$"Pass {passes} | {phase}{score}");
                 return cancelled()?null:best;
             }
             if (uniform)
@@ -417,6 +435,7 @@ namespace nest_lib
                 }
                 if (cancelled()) return null;
                 bool regular=Holes.All(h=>h==0) && StripPacking.Read(Counts,XY,Qty)!=null;
+                Pass("Strip envelopes");
                 var strips=StripPacking.SolveOriented(7,Counts,XY,Qty,rotations,stock,
                     config.spacing,config.sheetSpacing,Ordered,config.tryAllRotations!=0,cancelled);
                 Consider(strips,regular?"strips":"envelopes");
@@ -447,6 +466,7 @@ namespace nest_lib
                     if (!Ordered && (best==null || used>minimumSheets) && rest.Length<groups.Length && rest.Length>0 && !cancelled())
                     {
                         var fixedQty=groups.Select(g=>fixedGroups[g]?Qty[g]:0).ToArray();
+                        Pass("Fixed strips");
                         var pinned=StripPacking.SolveOriented(7,Counts,XY,fixedQty,rotations,stock,
                             config.spacing,config.sheetSpacing,false,config.tryAllRotations!=0,cancelled,out var boxes);
                         if (pinned!=null)
@@ -502,10 +522,17 @@ namespace nest_lib
             var layout=new Layout { X=new double[n],Y=new double[n],Angle=new double[n],
                                     Sheet=new int[n],Group=new int[n] };
             cfg.placementType=1; // Gravity favors a narrow occupied strip.
-            int placed=NfpNestWrapper.nfp_nest(groups.Length,Select(Counts),points.ToArray(),qty,
-                rotations,Select(Holes),HoleSizes,HoleXY,Sheets.Length,counts.ToArray(),
-                sheetXY.ToArray(),voids,sizes,vertices,ref cfg,layout.X,layout.Y,layout.Angle,
-                layout.Sheet,layout.Group,out _,out _);
+            Pass(groups.Length==Counts.Length ? "Full NFP" : "Partial NFP");
+            int placed;
+            NativeRunning=true;
+            try
+            {
+                placed=NfpNestWrapper.nfp_nest(groups.Length,Select(Counts),points.ToArray(),qty,
+                    rotations,Select(Holes),HoleSizes,HoleXY,Sheets.Length,counts.ToArray(),
+                    sheetXY.ToArray(),voids,sizes,vertices,ref cfg,layout.X,layout.Y,layout.Angle,
+                    layout.Sheet,layout.Group,out _,out _);
+            }
+            finally { NativeRunning=false; }
             if(placed!=n) return null;
             for(int i=0;i<n;i++)
             {

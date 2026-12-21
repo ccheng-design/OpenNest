@@ -26,10 +26,13 @@ namespace nest_lib
         public int Tightening { get; set; }
         public string ManagedPackingName { get; private set; }
 
+        public volatile string PackingProgress = "Preparing";
+
         private void run_cpp(nest_rhino_lib.nest_geo geometry)
         {
             // Build partsLocal (offset display geometry) + assign ids exactly like the managed path.
             ManagedPackingName = null;
+            PackingProgress = "Preparing";
             context.init();
 
             int N = context.Polygons.Count;
@@ -154,12 +157,14 @@ namespace nest_lib
                     Array.Exists(stock, b => Math.Abs(b.W-stock[0].W)>1e-8 || Math.Abs(b.H-stock[0].H)>1e-8))
                     throw new PackingMethodException(name + " requires identical rectangular sheets and " +
                         (strip ? "near-rectangular parts." : "valid part outlines."));
+                PackingProgress = name + " | Packing";
                 var layout=StripPacking.SolveOriented((int)choice,counts,points,qty,
                     rotations,stock,SvgNest.Config.spacing,SvgNest.Config.sheetSpacing,
                     PartOrder!=null,TryAllRotations!=0,()=>StopRequested);
                 if (layout == null || layout.X.Length != N)
                     throw new PackingMethodException(StopRequested ? "Packing cancelled." :
                         name + " could not place all parts. Try more sheets, automatic order or another packing method.");
+                PackingProgress = post ? "Tightening" : "Applying layout";
                 Compact(layout);
                 applyDllLayout(srcOrder, instancesBySource, sheetOx, sheetOy,
                                layout.X, layout.Y, layout.Angle ?? new double[N], layout.Sheet, layout.Group);
@@ -232,6 +237,7 @@ namespace nest_lib
 
             if (hybrid)
             {
+                PackingProgress = "Preparing Hybrid Strip";
                 var job = new HybridStripPacking {
                     // Rank sheets by the same original areas as GH Utilization.
                     NetAreas=srcOrder.ConvertAll(g=>opennest_2.NestMetrics.NetArea(
@@ -249,9 +255,29 @@ namespace nest_lib
                 // The reduced solve uses different group indices. Publish only the
                 // merged result, never a partial native preview with reindexed IDs.
                 var task = Task.Run(() => job.Solve(pr, () => StopRequested));
+                bool pollNative = true;
                 while (!task.IsCompleted)
                 {
                     if (StopRequested) NfpNestWrapper.nfp_cancel();
+                    string status = job.Progress;
+                    if (pollNative && job.NativeRunning)
+                    {
+                        // Native fitness only describes this NFP subproblem.
+                        // Keep it separate from the best complete layout.
+                        try
+                        {
+                            long generation = NfpNestWrapper.nfp_progress();
+                            double fitnessNow = NfpNestWrapper.nfp_fitness();
+                            if (generation > 0 && job.NativeRunning)
+                            {
+                                status += $" | gen {generation}/{pr.generations}";
+                                if (fitnessNow > 0 && fitnessNow < double.MaxValue)
+                                    status += $" fit {fitnessNow:F3}";
+                            }
+                        }
+                        catch (EntryPointNotFoundException) { pollNative = false; }
+                    }
+                    PackingProgress = status;
                     Thread.Sleep(40);
                 }
                 StripPacking.Layout layout;
@@ -260,6 +286,7 @@ namespace nest_lib
                 if (layout == null || layout.X.Length != N)
                     throw new PackingMethodException(StopRequested ? "Packing cancelled." :
                         "Hybrid Strip Packing could not fit all parts. Check the stock, offsets and allowed rotations.");
+                PackingProgress = post ? "Tightening" : "Applying layout";
                 Compact(layout);
                 applyDllLayout(srcOrder, instancesBySource, sheetOx, sheetOy,
                                layout.X, layout.Y, layout.Angle ?? new double[N], layout.Sheet, layout.Group);
@@ -269,6 +296,7 @@ namespace nest_lib
                 return;
             }
 
+            PackingProgress = null;
             var solveTask = Task.Run(() =>
             {
                 // OPENNEST PACKING | Keep the legacy entry point for original strategies.

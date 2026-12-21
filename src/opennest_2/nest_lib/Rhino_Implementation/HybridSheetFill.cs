@@ -70,9 +70,9 @@ namespace nest_lib
         // At each x, jump above every obstacle that blocks the current y.
         // No lower position can open until one of these contacts clears in x.
         static bool Find(Shape part,List<Box> obstacles,Box stock,double margin,double gap,
-            Func<bool> cancelled,out double x,out double y,double reach=0)
+            Func<bool> cancelled,out double x,out double y,double reach=0, double left=0)
         {
-            x=margin-part.Left;
+            x=Math.Max(margin,left)-part.Left;
             y=margin-part.Bottom;
             double limitX=stock.W-margin-part.Right,limitY=stock.H-margin-part.Top;
             // The default returns the first feasible contact. For a rebuild,
@@ -122,7 +122,7 @@ namespace nest_lib
         }
 
         internal static void Fill(Layout layout,Box[] stock,int[] starts,int[] counts,double[] xy,
-            double[] areas,double margin,double gap,Func<bool> cancelled)
+            double[] areas,double margin,double gap,Func<bool> cancelled,Action<string> progress=null)
         {
             var cache=new Dictionary<(int,double),Shape>();
             Shape Get(int i)
@@ -153,11 +153,32 @@ namespace nest_lib
                 double eps=Math.Max(stockSheet.W,stockSheet.H)*2e-8;
                 var rows=current.Where(i=>Bottom(i)>margin+eps)
                     .GroupBy(i=>Math.Round(Bottom(i)/eps))
-                    .Where(row=>row.Count()>1).ToArray();
+                    .ToArray();
                 foreach (var row in rows)
                 {
                     if (cancelled()) return;
                     var pieces=row.OrderBy(Left).ToArray();
+                    // A lone exposed part may need to slide sideways before its
+                    // tabs can drop. Keep its search within the existing footprint.
+                    if (pieces.Length==1)
+                    {
+                        int i=pieces[0];
+                        var shape=Get(i);
+                        double width=shape.Right-shape.Left;
+                        if (current.Any(j=>j!=i && Top(j)+gap>Bottom(i)+eps &&
+                            Left(i)<Right(j)-eps && Right(i)>Left(j)+eps)) continue;
+                        blocked.Clear();
+                        foreach (int j in current) if (j!=i) Reserve(j,layout.X[j],layout.Y[j]);
+                        var window=stockSheet;
+                        window.W=Math.Min(window.W,current.Max(Right)+margin);
+                        if (Find(shape,blocked,window,margin,gap+eps,cancelled,out double x,out double y,
+                            .5,Left(i)-.25*width) && y<layout.Y[i]-eps)
+                        {
+                            layout.X[i]=x;
+                            layout.Y[i]=y;
+                        }
+                        continue;
+                    }
                     var others=current.Except(pieces).ToArray();
                     // Leave existing interlocks and anything supporting another
                     // row alone. Only move a row sitting on rectangular bounds.
@@ -199,9 +220,11 @@ namespace nest_lib
                     }
                 }
             }
+            int initialCount=sheets.Count;
             for (int target=0;sheets.Count>0;target++)
             {
                 if (cancelled()) return;
+                progress?.Invoke($"Fill {target+1}/{initialCount}");
                 sheets=sheets.OrderByDescending(members=>members.Sum(Area)).ToList();
                 var current=sheets[0];
                 sheets.RemoveAt(0);
@@ -270,17 +293,64 @@ namespace nest_lib
             // Allow a lateral shift of a fraction of the part width to
             // find a lower contact. Limit retries on large last sheets.
             var reaches=ids.Length>100 ? new[]{.1} : new[]{0d,.05,.1,.2,.4};
-            foreach (var order in orders)
+            // With a small tail, try changing the neighbors of each part.
+            // A narrow exposed tab can prevent an entire column from settling.
+            IEnumerable<int[]> Trials()
+            {
+                foreach (var order in orders) yield return order;
+                if (ids.Length>14) yield break;
+                // Repeat the original orders with the narrower offcut constraint.
+                foreach (var order in orders) yield return order;
+                var byRow=ids.OrderBy(i=>layout.Y[i]+Get(i).Bottom)
+                    .ThenBy(i=>layout.X[i]+Get(i).Left).ToArray();
+                yield return byRow;
+                // For a small remainder, anchor the widest piece and vary
+                // the order above it. A fixed seed keeps reruns repeatable.
+                if (ids.Length>=5 && ids.Length<=10)
+                {
+                    var rng=new Random(11);
+                    var sorted=ids.OrderByDescending(Width).ThenByDescending(Height).ToArray();
+                    for (int k=0;k<384;k++)
+                    {
+                        var trial=(int[])sorted.Clone();
+                        for (int i=trial.Length-1;i>1;i--)
+                        {
+                            int j=rng.Next(1,i+1);
+                            (trial[i],trial[j])=(trial[j],trial[i]);
+                        }
+                        yield return trial;
+                    }
+                }
+                for (int i=0;i<ids.Length;i++)
+                for (int j=i+1;j<ids.Length;j++)
+                {
+                    if (Get(byRow[i])==Get(byRow[j])) continue;
+                    var trial=(int[])byRow.Clone();
+                    (trial[i],trial[j])=(trial[j],trial[i]);
+                    yield return trial;
+                }
+            }
+            var trials=Trials().ToArray();
+            double minWidth=ids.Max(Width)+margin;
+            int attempt=0;
+            foreach (var order in trials)
             foreach (double reach in reaches)
             {
                 if (cancelled()) return;
                 blocked.Clear();
+                attempt++;
+                progress?.Invoke($"Last sheet {attempt}/{trials.Length*reaches.Length}");
+                var window=sheet;
+                // A lateral search must not discard a lower contact just
+                // because its first choice would waste the existing offcut.
+                if (reach>0 && attempt>orders.Length*reaches.Length && bestUsed*sheet.W>=minWidth-1e-8)
+                    window.W=Math.Min(sheet.W,bestUsed*sheet.W+margin+1e-8);
                 double right=0,top=0;
                 bool complete=true;
                 foreach (int i in order)
                 {
                     var shape=Get(i);
-                    if (!Find(shape,blocked,sheet,margin,trialGap,cancelled,out trialX[i],out trialY[i],reach))
+                    if (!Find(shape,blocked,window,margin,trialGap,cancelled,out trialX[i],out trialY[i],reach))
                     {
                         complete=false;
                         break;

@@ -214,6 +214,8 @@ namespace opennest_2
                     string progress = _cancelled
                         ? ("stopping…  batch " + (_batchCur + 1) + "/" + _batchCount)
                         : ("batch " + (_batchCur + 1) + "/" + _batchCount + "   gen " + g + " / " + _totalGenerations + "   (ESC = stop)");
+                    if (!_cancelled && nest?.PackingProgress is string stage)
+                        progress = $"batch {_batchCur+1}/{_batchCount} | {stage} (ESC = stop)";
                     Rhino.RhinoApp.InvokeOnUiThread((Action)(() =>
                     {
                         try { if (_phase == Phase.Computing) { this.Message = progress + " | " + NestMetrics.Duration(_solveClock.Elapsed); OnDisplayExpired(true); Rhino.RhinoDoc.ActiveDoc?.Views.Redraw(); } }
@@ -227,6 +229,8 @@ namespace opennest_2
                     string progress = _cancelled
                         ? ("stopping…  gen " + gen)
                         : ("gen " + gen + " / " + _totalGenerations + "   fit " + fit.ToString("F3") + "   (ESC = stop)");
+                    if (!_cancelled && nest?.PackingProgress is string stage)
+                        progress = stage + " (ESC = stop)";
                     Rhino.RhinoApp.InvokeOnUiThread((Action)(() =>
                     {
                         try
